@@ -52,13 +52,12 @@ Code distributed under the [MIT License](LICENSE).
 
 ### 3D Model Attribution (CC BY-NC-ND 4.0)
 
-The realistic exterior shell used in v3.0+ is based on ["Honda Civic Type R FL5 Custom"](https://sketchfab.com/3d-models/honda-civic-type-r-fl5-custom-407a8981be2d45a388d7280d9b931663) by **blakebella** on Sketchfab, licensed under [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/). The shell file itself (`models/*.glb`) is **not** redistributed in this repository, per the ND clause.
+The realistic exterior shell used in v3.0+ is based on ["Honda Civic Type R FL5 Custom"](https://sketchfab.com/3d-models/honda-civic-type-r-fl5-custom-407a8981be2d45a388d7280d9b931663) by **blakebella** on Sketchfab, licensed under [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/).
 
 - **BY** — blakebella is credited here and in the in-app "About" panel.
 - **NC** — this project is and remains non-commercial. Commercial use of the shell model is not permitted.
-- **ND** — only the unmodified original GLB is redistributed (runtime paint/grouping changes are code-side, the file itself is untouched); modified versions of the mesh are not distributed.
+- **ND** — only the unmodified original GLB (`models/fl5.glb`) is redistributed so the realistic body works out-of-the-box on GitHub Pages (runtime paint/grouping changes are code-side; the GLB mesh itself is untouched).
 - Internal mechanical components (engine, turbo, transmission, suspension, exhaust) remain original procedural geometry from this project, MIT licensed.
-- The shell GLB ships with the repository so the realistic body works out-of-the-box on GitHub Pages.
 
 ## Disclaimer
 

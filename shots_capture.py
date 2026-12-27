@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""v31 出图脚本 — 用项目自带的 window.__fl5 测试接口出官方图。
+"""v36 出图脚本 — 用项目自带的 window.__fl5 测试接口出官方图。
 
 用法:
   /usr/bin/python3 shots_capture.py            # 出 README 四张官方图
@@ -8,6 +8,7 @@
 """
 import json
 import os
+import shutil
 import sys
 
 from playwright.sync_api import sync_playwright
@@ -41,7 +42,10 @@ def main():
         pg = b.new_page(viewport={"width": W, "height": H})
         pg.goto(URL, wait_until="load")
         pg.wait_for_function("window.__fl5 && window.__fl5.phase === 'ready'", timeout=90_000)
-        pg.wait_for_timeout(7000)          # 等 GLB 真车壳加载完
+        pg.wait_for_function("window.__fl5.shellMode === 'glb' && window.__fl5.stats.bodyAoReady === true", timeout=180_000)
+        pg.wait_for_function("window.__fl5.stats.liveryTex && window.__fl5.stats.liveryTex[0] === 4096", timeout=60_000)
+        pg.evaluate("document.querySelector('canvas').dispatchEvent(new WheelEvent('wheel'))")   # 停掉自动旋转 → 视角可复现
+        pg.wait_for_timeout(2500)          # 等 4K 贴图 / AO 采样稳定
         mode_now = pg.evaluate("__fl5.shellMode || 'proc'")
 
         made = []
@@ -52,7 +56,7 @@ def main():
                 shoot(pg, p, view)
                 made.append(p)
                 p2 = os.path.join(OUT, "release", f"shot-{view}-release.png")
-                shoot(pg, p2, view)
+                shutil.copyfile(p, p2)          # 同一帧拷贝 → release/ 副本与根目录逐字节一致
                 made.append(p2)
         else:
             jobs = [

@@ -332,3 +332,38 @@ v6e 顶点扫描带(y .62-.80 / z -.85~.30)未覆盖真壳表面采样点,fallba
 插曲记录:拼接时吞掉旧块收尾大括号导致两次页面死亡;`node --check`(CJS)竟通过而浏览器 module 拒绝——最终以浏览器报错为准目检定位。教训:**结构手术必须用 AST 或整块替换,禁手拼括号**。
 
 截图:`shots/shot-handle-v28.png`
+
+---
+
+# v36 展厅升级 — Forzavista 质感 + 运行时 OEM PN 车身 + 4K 贴图重烘
+
+日期:2026-12-28 · `app.js?v=36` · 4K 涂装 / 2K AO 对位基于 2026-12-27 12:40 的 Cycles 烘焙（`bake_oem_all.py`）；接地影基于同日 08:46 的 `bake_oem_ao.py`（均在 RTX 4090 / pc983）
+
+## 改动
+- **运行时 OEM 几何 (`prepOemBody` + `pnSubdivideGeometry`)**：`models/fl5.glb` 保持 0-byte diff（CC BY-NC-ND），加载时在内存中：
+  - 隐藏后市场方角宽体 `Object_36..44`（9 件）
+  - 轮毂 / 轮胎 / 刹车盘 `Object_25..30`（6 件）世界 X 向轴心内收 `0.058 m`（OEM 轮距）
+  - Vlachos 2001 三次 Bézier PN-Triangle 曲面细分：`Object_34/35`（车漆车身壳）+ `Object_30`（轮胎）N=3，`Object_31`（Coloured 车身饰件）/ `Object_23`（玻璃）/ `Object_14`（灯组）N=2（与参考脚本 `fl5_oem_pn_test.py` 的取样一致，`Object_4/32` 不细分）；折痕感知法线焊接 35°、重心插值 UV；111,068 输入三角 → 685,277 曲面三角（与 Cycles 烘焙的每物体 N 值逐三角一致）
+- **Forzavista 质感**：暖光主灯带 + 冷天光对向补光 + 360° 环绕地平线高光带（PMREM）；clearcoat 1.0 / ior 1.54 湿漆；透明车窗（opacity 0.30）+ Recaro 红座椅 + 座舱补光；半反光展厅地面 + Cycles 接地影；锻造轮毂 / 打孔刹车盘；发光 LED 头灯（白 DRL）与尾灯（红 LED，世界坐标 + 贴图亮度驱动）
+- **4K 贴图重烘到新车身**：`livery/taihou_fl5_4k.webp`（4096²，PN 车身 12-tile 重烘）、`livery/taihou_fl5_ao.webp`（2048² 外轮廓干净 AO）、`livery/fl5_floor_ao.webp`（1024² 接地影，2026-12-27 08:46 由 `bake_oem_ao.py` 在隐藏宽体 + 内收轮距后的 PN 车身上单独烘焙；该次 PN 列表为 `Object_34/35/31/30/23`，未含灯组 `Object_14`）
+- **shots 更新**：`shots/shot-*-release.png`（+ `shots/release/` 副本）、`shots/taihou-3d-6view.jpg`（Playwright 六视角）、`shots/taihou/01_left..06_ducktail.webp`（Cycles 在新 OEM PN 车身上重渲的六视角画廊）
+
+## 验收（`verify_showroom.py` 实测 22/22 通过）
+| 项 | 结果 |
+|---|---|
+| console error / pageerror / `__fl5.errs` | ✅ 0 / 0 / 0（另：console warning 0） |
+| 宽体隐藏 | ✅ `Object_36..44` 全部移除 |
+| 轮距内收 | ✅ 6 件共 31,748 顶点内收（Object_25:2989, 26:6234, 27:6236, 28:6234, 29:6235, 30:3820） |
+| PN 细分 | ✅ `Object_34` 40,419→363,771（N=3）· `Object_35` 1,882→16,938（N=3）· `Object_30` 5,900→53,100（N=3）· `Object_31` 36,022→144,088（N=2）· `Object_23` 7,084→28,336（N=2）· `Object_14` 19,761→79,044（N=2） |
+| PN 运行时耗时 | ✅ ~0.1–0.4 s（加载日志） |
+| 车漆 | ✅ clearcoat 1.0 · clearcoatRoughness 0.028 · ior 1.54（Base / Coloured / Paint 三材质） |
+| 玻璃 | ✅ Window opacity 0.30 / WindowInside 0.12，透过车窗可见红色座椅（近景验证） |
+| 红色座椅 | ✅ InteriorColourZoneA `#bb1723` · TillingColou `#98121b` · TillingA `#5c1015` + 座舱补光 (0, 0.73, 0.08) |
+| 地面 | ✅ MeshPhysicalMaterial clearcoat 0.45 / roughness 0.58 / env 0.42 + 接地影（4×7 m 烘焙平面按车长等比缩放 k=0.932） |
+| 灯光 | ✅ 暖主光 `#ffdfc2` 1.55 @ (5, 8, 4.6) · 冷补光 `#a8c6ff` 0.62 @ (-5.6, 3.6, -4.2)（水平对向）· 座舱点光 `#ffdcb8` 0.8 @ (0, 0.73, 0.08)（已按座椅包围盒定位，非回退初值） |
+| 头尾灯发光 | ✅ 头灯白 DRL / 尾灯红 LED（z>1.7 / z<-1.7 + 高度区间 + 贴图亮度调制），尾视截图命中 |
+| 贴图装载 | ✅ 4K livery [4096,4096] · 2K AO bodyAoReady=true · 接地影 floorAoReady=true [1024,1024] |
+| 交互回归 | ✅ 7 套涂装（off/n4/n3/n1/utaha/mai/taihou；每套等 `stats.livery` 置位即贴图真正载入）· 车漆 white↔red · 轮毂 silver↔black · X光 0.9 · 爆炸 0.6 · 外壳 GLB↔程序化 全程 0 报错（贴图/接地影加载失败会写入 `__fl5.errs`） |
+| 六视角 | ✅ 3/4 · 左侧 · 右侧 · 俯视 · 机盖 · 车尾 截图无新增错误（console/pageerror/`__fl5.errs` 均 0）；每格非空白（std 42–58）且两两不同（最小均差 15.3）；`shots/taihou-3d-6view.jpg` 2400×900 |
+
+复现命令：`node serve.js &` → `/usr/bin/python3 verify_showroom.py` → `/usr/bin/python3 shots_capture.py`。

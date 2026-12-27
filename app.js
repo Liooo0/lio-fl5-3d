@@ -43,7 +43,7 @@ function main() {
     : undefined;
   const composer = new EffectComposer(renderer, composerRT);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth * 0.5, window.innerHeight * 0.5), 0.14, 0.28, 0.96);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth * 0.5, window.innerHeight * 0.5), 0.16, 0.3, 0.96);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   camera.position.set(4.85, 1.72, 5.55);
@@ -63,11 +63,12 @@ function main() {
   Object.assign(labelRenderer.domElement.style, { position: 'fixed', top: '0', left: '0', pointerEvents: 'none', zIndex: '9' });
   document.body.appendChild(labelRenderer.domElement);
 
-  // Custom Automotive Light-Tunnel Studio Environment (smooth reflection ribbons, zero boxy RoomEnvironment glare!)
+  // Forzavista-style showroom environment: warm key light bands + opposing cool sky fill + a 360°
+  // horizon highlight ribbon that wraps the whole car (continuous highlights along fenders / doors / roofline).
   const pmrem = new THREE.PMREMGenerator(renderer);
   const studioEnvScene = (() => {
     const es = new THREE.Scene();
-    es.background = new THREE.Color(0x07080c);
+    es.background = new THREE.Color(0x05060a);
     const addStrip = (w, h, col, int, x, y, z, rx, ry, rz) => {
       const m = new THREE.Mesh(
         new THREE.PlaneGeometry(w, h),
@@ -77,29 +78,52 @@ function main() {
       m.rotation.set(rx || 0, ry || 0, rz || 0);
       es.add(m);
     };
-    // Twin overhead sleek automotive softbox strips
-    addStrip(0.95, 12.0, 0xf6f8ff, 4.6, -2.0, 5.2, 0.0, Math.PI / 2, 0, 0);
-    addStrip(0.95, 12.0, 0xf6f8ff, 4.6,  2.0, 5.2, 0.0, Math.PI / 2, 0, 0);
-    // Subtle center spine soft diffuser
-    addStrip(2.2, 10.0, 0xd8e0ee, 0.65, 0.0, 5.6, 0.0, Math.PI / 2, 0, 0);
-    // Side low-horizon specular accent ribbons (sculpts doors, fender flares, wheel spokes)
-    addStrip(11.0, 1.05, 0xe8eef8, 2.2, -7.2, 1.55, 0.0, 0,  Math.PI / 2, 0);
-    addStrip(11.0, 1.05, 0xfff0e2, 2.0,  7.2, 1.55, 0.0, 0, -Math.PI / 2, 0);
-    // High side fill panels
-    addStrip(10.0, 2.0, 0xb8c4d8, 0.75, -6.5, 3.8, 0.0, 0.35,  Math.PI / 2, 0);
-    addStrip(10.0, 2.0, 0xc8d0de, 0.75,  6.5, 3.8, 0.0, 0.35, -Math.PI / 2, 0);
-    // Front & rear soft rim strips
-    addStrip(6.5, 1.2, 0xf4f7ff, 2.4, 0.0, 2.8,  8.0, 0, Math.PI, 0);
-    addStrip(6.5, 1.2, 0xdce6f8, 2.2, 0.0, 3.0, -8.0, 0, 0, 0);
+    // Warm showroom key softbox (front-left overhead) + cool skylight strip opposing it (rear-right)
+    addStrip(1.5, 13.0, 0xffd9b0, 3.1, -1.9, 5.1, 0.4, Math.PI / 2, 0, 0);
+    addStrip(1.15, 12.0, 0xc4dcff, 2.3, 2.2, 5.3, -0.4, Math.PI / 2, 0, 0);
+    // Center spine diffuser keeps the roof / hood from going flat black
+    addStrip(2.6, 10.0, 0xe9e2d8, 0.42, 0.0, 5.7, 0.0, Math.PI / 2, 0, 0);
+    // Low horizon accent ribbons: warm on the key side, cool on the fill side
+    addStrip(12.0, 0.85, 0xffe0bd, 1.5, -7.6, 1.5, 0.0, 0, Math.PI / 2, 0);
+    addStrip(12.0, 0.85, 0xbcd7ff, 1.4, 7.6, 1.5, 0.0, 0, -Math.PI / 2, 0);
+    // High side fill panels (skylight bounce)
+    addStrip(10.0, 2.2, 0xb9cff2, 0.42, -6.6, 3.9, 0.0, 0.35, Math.PI / 2, 0);
+    addStrip(10.0, 2.2, 0xd9cbbd, 0.42, 6.6, 3.9, 0.0, 0.35, -Math.PI / 2, 0);
+    // Front warm kiss + rear cool rim
+    addStrip(6.6, 1.1, 0xffe6cc, 1.3, 0.0, 2.7, 8.2, 0, Math.PI, 0);
+    addStrip(6.6, 1.1, 0xc6dcff, 1.45, 0.0, 3.0, -8.2, 0, 0, 0);
+    // 360° horizon highlight band (warm → cool gradient with dark gaps) wrapping the whole car
+    const hc = document.createElement('canvas'); hc.width = 1024; hc.height = 128;
+    const hg = hc.getContext('2d');
+    const grad = hg.createLinearGradient(0, 0, 1024, 0);
+    grad.addColorStop(0.00, '#0b0d12'); grad.addColorStop(0.08, '#ffe0b8'); grad.addColorStop(0.20, '#ffd2a0');
+    grad.addColorStop(0.30, '#3a2c1e'); grad.addColorStop(0.40, '#cdd8ec'); grad.addColorStop(0.50, '#bdd6ff');
+    grad.addColorStop(0.62, '#1a2233'); grad.addColorStop(0.74, '#cfe0ff'); grad.addColorStop(0.86, '#ffe4c4');
+    grad.addColorStop(0.95, '#2a2018'); grad.addColorStop(1.00, '#0b0d12');
+    hg.fillStyle = grad; hg.fillRect(0, 0, 1024, 128);
+    const vg = hg.createLinearGradient(0, 0, 0, 128);
+    vg.addColorStop(0.00, 'rgba(0,0,0,0.94)'); vg.addColorStop(0.30, 'rgba(0,0,0,0.22)');
+    vg.addColorStop(0.46, 'rgba(255,255,255,0.22)'); vg.addColorStop(0.54, 'rgba(255,255,255,0.22)');
+    vg.addColorStop(0.70, 'rgba(0,0,0,0.22)'); vg.addColorStop(1.00, 'rgba(0,0,0,0.94)');
+    hg.fillStyle = vg; hg.fillRect(0, 0, 1024, 128);
+    const hTex = new THREE.CanvasTexture(hc);
+    hTex.colorSpace = THREE.SRGBColorSpace;
+    const ring = new THREE.Mesh(
+      new THREE.CylinderGeometry(11, 11, 2.6, 96, 1, true),
+      new THREE.MeshBasicMaterial({ map: hTex, color: new THREE.Color(1.25, 1.25, 1.25), side: THREE.BackSide })
+    );
+    ring.position.y = 1.65;
+    es.add(ring);
     return es;
   })();
   scene.environment = pmrem.fromScene(studioEnvScene, 0.035).texture;
   pmrem.dispose();
 
-  const hemi = new THREE.HemisphereLight(0xdce4f2, 0x101218, 0.38);
+  const hemi = new THREE.HemisphereLight(0xbdd4f5, 0x1a1410, 0.3);
   scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xfffaf4, 1.48);
-  key.position.set(5.2, 8.2, 5.0);
+  // Warm showroom key light (front-right high) — drives the main shadow
+  const key = new THREE.DirectionalLight(0xffdfc2, 1.55);
+  key.position.set(5.0, 8.0, 4.6);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.left = -3.2; key.shadow.camera.right = 3.2;
@@ -108,12 +132,18 @@ function main() {
   key.shadow.bias = -0.0003; key.shadow.normalBias = 0.015;
   key.shadow.radius = 3.5;
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xffe8d6, 0.42);
-  fill.position.set(-5.2, 2.4, 4.5);
+  // Opposing cool skylight fill (rear-left) — balances the warm key like Forzavista
+  const fill = new THREE.DirectionalLight(0xa8c6ff, 0.62);
+  fill.position.set(-5.6, 3.6, -4.2);
   scene.add(fill);
-  const rim = new THREE.DirectionalLight(0xd6e2f5, 0.78);
-  rim.position.set(-4.2, 4.4, -5.8);
+  // Soft warm wrap from the front-left
+  const rim = new THREE.DirectionalLight(0xffe8d2, 0.38);
+  rim.position.set(-4.4, 4.2, 5.4);
   scene.add(rim);
+  // Forzavista cabin beauty light — makes the Recaro-red seats readable through the glass
+  const cabinLight = new THREE.PointLight(0xffdcb8, 0.8, 3.2, 2);
+  cabinLight.position.set(0, 0.82, -0.15);
+  scene.add(cabinLight);
 
   // Dark satin concrete showroom floor (neutral charcoal, subtle micro-grain, fades smoothly into horizon)
   const { groundMap, groundRough } = (() => {
@@ -150,7 +180,7 @@ function main() {
     return { groundMap: t, groundRough: rt };
   })();
   const ground = new THREE.Mesh(new THREE.CircleGeometry(22, 64).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ map: groundMap, roughnessMap: groundRough, roughness: 0.72, metalness: 0.05, envMapIntensity: 0.32 }));
+    new THREE.MeshPhysicalMaterial({ map: groundMap, roughnessMap: groundRough, roughness: 0.58, metalness: 0.0, clearcoat: 0.45, clearcoatRoughness: 0.28, envMapIntensity: 0.42 }));
   ground.receiveShadow = true;
   ground.userData.noPick = true;
   scene.add(ground);
@@ -164,7 +194,7 @@ function main() {
     g2.fillStyle = rg; g2.fillRect(0, 0, 256, 256);
     return new THREE.CanvasTexture(c);
   })();
-  const aoBlob = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 6.6).rotateX(-Math.PI / 2),
+  const aoBlob = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 7.0).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false }));
   aoBlob.position.y = 0.002;
   aoBlob.renderOrder = 1;
@@ -173,7 +203,9 @@ function main() {
     tx.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     aoBlob.material.map = tx;
     aoBlob.material.needsUpdate = true;
-  });
+    FL5.stats.floorAoReady = true;
+    FL5.stats.floorAoSize = [tx.image.width, tx.image.height];
+  }, undefined, () => errPush('floor_ao load'));
   (() => {
     const sc = document.createElement('canvas'); sc.width = 4; sc.height = 256;
     const sg2 = sc.getContext('2d');
@@ -1242,7 +1274,24 @@ function main() {
       FL5.shellMode = shellMode;
       return shellMode;
     },
-    getShellMode: () => shellMode
+    getShellMode: () => shellMode,
+    audit() {
+      const pick = list => list.map(m => ({ n: (m.name || '').replace(/^.*2023/, ''), t: m.type, cc: m.clearcoat, ccr: m.clearcoatRoughness, ior: m.ior, r: m.roughness, mt: m.metalness, env: +(m.envMapIntensity || 0).toFixed(2), op: +m.opacity.toFixed(2), col: m.color ? '#' + m.color.getHexString() : null }));
+      const paint = GLB_SHELL_MATS.filter(m => /Paint_Material|Coloured_Material|Base_Material/i.test(m.name || ''));
+      const glass = GLB_FADE_MATS.filter(m => /window/i.test(m.name || ''));
+      const seat = GLB_FADE_MATS.filter(m => /interior/i.test(m.name || ''));
+      const floorM = ground.material;
+      return {
+        lights: {
+          key: { col: '#' + key.color.getHexString(), i: key.intensity, p: key.position.toArray() },
+          fill: { col: '#' + fill.color.getHexString(), i: fill.intensity, p: fill.position.toArray() },
+          cabin: { col: '#' + cabinLight.color.getHexString(), i: cabinLight.intensity, p: cabinLight.position.toArray().map(v => +v.toFixed(2)) }
+        },
+        paint: pick(paint), glass: pick(glass), interior: pick(seat),
+        floor: { type: floorM.type, clearcoat: floorM.clearcoat, roughness: floorM.roughness, env: floorM.envMapIntensity },
+        oemBody: FL5.stats.oemBody || null
+      };
+    }
   };
 
   function genN4() {
@@ -1456,7 +1505,7 @@ function main() {
       liveryCache.set(name, tx);
       FL5.stats.liveryTex = [tx.image.width, tx.image.height];
       if (currentLivery === name) apply(tx, !!conf.baked);
-    }, undefined, () => { if (currentLivery === name) apply(null, false); });
+    }, undefined, () => { errPush('livery load: ' + name); if (currentLivery === name) apply(null, false); });
   }
 
   const liverySel = document.getElementById('liverySel');
@@ -1668,9 +1717,239 @@ function main() {
     }).catch(() => finish());
   })();
 
+  // ── OEM FL5 runtime geometry (v36 · CC BY-NC-ND: models/fl5.glb stays byte-identical) ─────────
+  // Mirrors the 2026-12-27 Cycles bake (bake_oem_all.py) so the freshly baked 4K livery atlas + 2K
+  // AO lightmap land on the exact same triangles, polygon-for-polygon:
+  //   • Object_36..44  aftermarket boxy widebody kit → hidden
+  //   • Object_25..30  rims / tires / brake discs   → tucked 0.058 m inward (flush OEM FL5 track)
+  //   • Object_34/35/30 (N=3) + Object_31/23/14 (N=2) → Vlachos 2001 curved cubic Bézier PN-Triangles
+  const OEM_WIDEBODY = ['Object_36', 'Object_37', 'Object_38', 'Object_39', 'Object_40', 'Object_41', 'Object_42', 'Object_43', 'Object_44'];
+  const OEM_WHEELS = ['Object_25', 'Object_26', 'Object_27', 'Object_28', 'Object_29', 'Object_30'];
+  const OEM_PN = [['Object_34', 3], ['Object_35', 3], ['Object_30', 3], ['Object_31', 2], ['Object_23', 2], ['Object_14', 2]];
+  const OEM_TUCK = 0.058;
+
+  // Vlachos 2001 "Curved PN Triangles": cubic Bézier position patch + quadratic normal patch with
+  // crease-aware welded corner normals (0.4 mm position buckets, 35° smoothing cone). Interpolates
+  // existing UVs barycentrically so tires / lights / trim keep their GLB textures.
+  function pnSubdivideGeometry(geo, N, creaseDeg) {
+    const posA = geo.attributes.position;
+    const uvA = geo.attributes.uv || null;
+    const idxA = geo.index || null;
+    const P = posA.array, U = uvA ? uvA.array : null, IX = idxA ? idxA.array : null;
+    const nTris = ((IX ? idxA.count : posA.count) / 3) | 0;
+    const triV = new Int32Array(nTris * 3);
+    const fnRaw = new Float64Array(nTris * 3);
+    const fn = new Float64Array(nTris * 3);
+    for (let t = 0; t < nTris; t++) {
+      const a = IX ? IX[t * 3] : t * 3, b = IX ? IX[t * 3 + 1] : t * 3 + 1, c = IX ? IX[t * 3 + 2] : t * 3 + 2;
+      triV[t * 3] = a; triV[t * 3 + 1] = b; triV[t * 3 + 2] = c;
+      const ax = P[a * 3], ay = P[a * 3 + 1], az = P[a * 3 + 2];
+      const e1x = P[b * 3] - ax, e1y = P[b * 3 + 1] - ay, e1z = P[b * 3 + 2] - az;
+      const e2x = P[c * 3] - ax, e2y = P[c * 3 + 1] - ay, e2z = P[c * 3 + 2] - az;
+      const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+      fnRaw[t * 3] = nx; fnRaw[t * 3 + 1] = ny; fnRaw[t * 3 + 2] = nz;
+      const il = 1 / Math.max(Math.hypot(nx, ny, nz), 1e-12);
+      fn[t * 3] = nx * il; fn[t * 3 + 1] = ny * il; fn[t * 3 + 2] = nz * il;
+    }
+
+    // Crease-aware welded corner normals: quantize positions to a 0.4 mm grid so split UV-seam
+    // vertices sharing a position are smoothed together (only faces inside the cone contribute).
+    const buckets = new Map();
+    for (let t = 0; t < nTris; t++) {
+      for (let c = 0; c < 3; c++) {
+        const v = triV[t * 3 + c];
+        const key = Math.round(P[v * 3] * 2500) + ',' + Math.round(P[v * 3 + 1] * 2500) + ',' + Math.round(P[v * 3 + 2] * 2500);
+        let arr = buckets.get(key);
+        if (!arr) { arr = []; buckets.set(key, arr); }
+        arr.push(t * 3 + c);
+      }
+    }
+    const cn = new Float64Array(nTris * 9);
+    const cosThr = Math.cos(creaseDeg * Math.PI / 180);
+    for (const members of buckets.values()) {
+      const m = members.length;
+      if (m === 1) {
+        const k = members[0], t = (k / 3) | 0, c = k % 3;
+        cn[k * 3] = fn[t * 3]; cn[k * 3 + 1] = fn[t * 3 + 1]; cn[k * 3 + 2] = fn[t * 3 + 2];
+        continue;
+      }
+      for (let i = 0; i < m; i++) {
+        const ka = members[i], ta = (ka / 3) | 0;
+        const fx = fn[ta * 3], fy = fn[ta * 3 + 1], fz = fn[ta * 3 + 2];
+        let sx = 0, sy = 0, sz = 0;
+        for (let j = 0; j < m; j++) {
+          const kb = members[j], tb = (kb / 3) | 0;
+          if (fx * fn[tb * 3] + fy * fn[tb * 3 + 1] + fz * fn[tb * 3 + 2] >= cosThr) {
+            sx += fnRaw[tb * 3]; sy += fnRaw[tb * 3 + 1]; sz += fnRaw[tb * 3 + 2];
+          }
+        }
+        const l = Math.hypot(sx, sy, sz);
+        if (l > 1e-12) { cn[ka * 3] = sx / l; cn[ka * 3 + 1] = sy / l; cn[ka * 3 + 2] = sz / l; }
+        else { cn[ka * 3] = fx; cn[ka * 3 + 1] = fy; cn[ka * 3 + 2] = fz; }
+      }
+    }
+
+    // Barycentric evaluation grid for the cubic Bézier patch (i + j <= N, w + u + v = 1)
+    const grid = [];
+    const kOf = new Int16Array((N + 1) * (N + 1)).fill(-1);
+    for (let i = 0; i <= N; i++) {
+      for (let j = 0; j <= N - i; j++) {
+        const w = i / N, u = j / N, v = 1 - w - u;
+        grid.push([w, u, v]);
+        kOf[i * (N + 1) + j] = grid.length - 1;
+      }
+    }
+    const sub = [];
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j < N - i; j++) {
+        const a = kOf[i * (N + 1) + j], b = kOf[(i + 1) * (N + 1) + j], c = kOf[i * (N + 1) + j + 1];
+        sub.push(a, b, c);
+        if (i + j + 1 < N) sub.push(b, kOf[(i + 1) * (N + 1) + j + 1], c);
+      }
+    }
+    const nGrid = grid.length, nSub = sub.length / 3;
+    const outPos = new Float32Array(nTris * nGrid * 3);
+    const outNrm = new Float32Array(nTris * nGrid * 3);
+    const outUv = U ? new Float32Array(nTris * nGrid * 2) : null;
+    const outIdx = new Uint32Array(nTris * nSub * 3);
+
+    for (let t = 0; t < nTris; t++) {
+      const ia = triV[t * 3], ib = triV[t * 3 + 1], ic = triV[t * 3 + 2];
+      const p0x = P[ia * 3], p0y = P[ia * 3 + 1], p0z = P[ia * 3 + 2];
+      const p1x = P[ib * 3], p1y = P[ib * 3 + 1], p1z = P[ib * 3 + 2];
+      const p2x = P[ic * 3], p2y = P[ic * 3 + 1], p2z = P[ic * 3 + 2];
+      const n0x = cn[t * 9], n0y = cn[t * 9 + 1], n0z = cn[t * 9 + 2];
+      const n1x = cn[t * 9 + 3], n1y = cn[t * 9 + 4], n1z = cn[t * 9 + 5];
+      const n2x = cn[t * 9 + 6], n2y = cn[t * 9 + 7], n2z = cn[t * 9 + 8];
+
+      // Cubic Bézier control points (Vlachos 2001)
+      const d01 = (p1x - p0x) * n0x + (p1y - p0y) * n0y + (p1z - p0z) * n0z;
+      const b210x = (2 * p0x + p1x - d01 * n0x) / 3, b210y = (2 * p0y + p1y - d01 * n0y) / 3, b210z = (2 * p0z + p1z - d01 * n0z) / 3;
+      const d10 = (p0x - p1x) * n1x + (p0y - p1y) * n1y + (p0z - p1z) * n1z;
+      const b120x = (2 * p1x + p0x - d10 * n1x) / 3, b120y = (2 * p1y + p0y - d10 * n1y) / 3, b120z = (2 * p1z + p0z - d10 * n1z) / 3;
+      const d12 = (p2x - p1x) * n1x + (p2y - p1y) * n1y + (p2z - p1z) * n1z;
+      const b021x = (2 * p1x + p2x - d12 * n1x) / 3, b021y = (2 * p1y + p2y - d12 * n1y) / 3, b021z = (2 * p1z + p2z - d12 * n1z) / 3;
+      const d21 = (p1x - p2x) * n2x + (p1y - p2y) * n2y + (p1z - p2z) * n2z;
+      const b012x = (2 * p2x + p1x - d21 * n2x) / 3, b012y = (2 * p2y + p1y - d21 * n2y) / 3, b012z = (2 * p2z + p1z - d21 * n2z) / 3;
+      const d20 = (p0x - p2x) * n2x + (p0y - p2y) * n2y + (p0z - p2z) * n2z;
+      const b102x = (2 * p2x + p0x - d20 * n2x) / 3, b102y = (2 * p2y + p0y - d20 * n2y) / 3, b102z = (2 * p2z + p0z - d20 * n2z) / 3;
+      const d02 = (p2x - p0x) * n0x + (p2y - p0y) * n0y + (p2z - p0z) * n0z;
+      const b201x = (2 * p0x + p2x - d02 * n0x) / 3, b201y = (2 * p0y + p2y - d02 * n0y) / 3, b201z = (2 * p0z + p2z - d02 * n0z) / 3;
+      const Ex = (b210x + b120x + b021x + b012x + b102x + b201x) / 6, Ey = (b210y + b120y + b021y + b012y + b102y + b201y) / 6, Ez = (b210z + b120z + b021z + b012z + b102z + b201z) / 6;
+      const Vx = (p0x + p1x + p2x) / 3, Vy = (p0y + p1y + p2y) / 3, Vz = (p0z + p1z + p2z) / 3;
+      const b111x = Ex + (Ex - Vx) * 0.5, b111y = Ey + (Ey - Vy) * 0.5, b111z = Ez + (Ez - Vz) * 0.5;
+
+      // Quadratic normal patch control points
+      let dpx = p1x - p0x, dpy = p1y - p0y, dpz = p1z - p0z;
+      let vij = 2 * (dpx * (n0x + n1x) + dpy * (n0y + n1y) + dpz * (n0z + n1z)) / Math.max(dpx * dpx + dpy * dpy + dpz * dpz, 1e-12);
+      let hx = n0x + n1x - vij * dpx, hy = n0y + n1y - vij * dpy, hz = n0z + n1z - vij * dpz;
+      let hl = Math.hypot(hx, hy, hz), il = hl > 1e-12 ? 1 / hl : 0;
+      const n110x = hx * il, n110y = hy * il, n110z = hz * il;
+      dpx = p2x - p1x; dpy = p2y - p1y; dpz = p2z - p1z;
+      vij = 2 * (dpx * (n1x + n2x) + dpy * (n1y + n2y) + dpz * (n1z + n2z)) / Math.max(dpx * dpx + dpy * dpy + dpz * dpz, 1e-12);
+      hx = n1x + n2x - vij * dpx; hy = n1y + n2y - vij * dpy; hz = n1z + n2z - vij * dpz;
+      hl = Math.hypot(hx, hy, hz); il = hl > 1e-12 ? 1 / hl : 0;
+      const n011x = hx * il, n011y = hy * il, n011z = hz * il;
+      dpx = p0x - p2x; dpy = p0y - p2y; dpz = p0z - p2z;
+      vij = 2 * (dpx * (n2x + n0x) + dpy * (n2y + n0y) + dpz * (n2z + n0z)) / Math.max(dpx * dpx + dpy * dpy + dpz * dpz, 1e-12);
+      hx = n2x + n0x - vij * dpx; hy = n2y + n0y - vij * dpy; hz = n2z + n0z - vij * dpz;
+      hl = Math.hypot(hx, hy, hz); il = hl > 1e-12 ? 1 / hl : 0;
+      const n101x = hx * il, n101y = hy * il, n101z = hz * il;
+
+      const u0u = U ? U[ia * 2] : 0, u0v = U ? U[ia * 2 + 1] : 0;
+      const u1u = U ? U[ib * 2] : 0, u1v = U ? U[ib * 2 + 1] : 0;
+      const u2u = U ? U[ic * 2] : 0, u2v = U ? U[ic * 2 + 1] : 0;
+
+      for (let g = 0; g < nGrid; g++) {
+        const w = grid[g][0], u = grid[g][1], v = grid[g][2];
+        const w2 = w * w, u2 = u * u, v2 = v * v;
+        const w3 = w2 * w, u3 = u2 * u, v3 = v2 * v;
+        const wu = w * u, uv = u * v, vw = v * w, wuv = w * u * v;
+        const gi = (t * nGrid + g) * 3;
+        outPos[gi] = p0x * w3 + p1x * u3 + p2x * v3 + 3 * (b210x * w2 * u + b120x * w * u2 + b021x * u2 * v + b012x * u * v2 + b102x * v2 * w + b201x * v * w2) + 6 * b111x * wuv;
+        outPos[gi + 1] = p0y * w3 + p1y * u3 + p2y * v3 + 3 * (b210y * w2 * u + b120y * w * u2 + b021y * u2 * v + b012y * u * v2 + b102y * v2 * w + b201y * v * w2) + 6 * b111y * wuv;
+        outPos[gi + 2] = p0z * w3 + p1z * u3 + p2z * v3 + 3 * (b210z * w2 * u + b120z * w * u2 + b021z * u2 * v + b012z * u * v2 + b102z * v2 * w + b201z * v * w2) + 6 * b111z * wuv;
+        const nx = n0x * w2 + n1x * u2 + n2x * v2 + n110x * wu + n011x * uv + n101x * vw;
+        const ny = n0y * w2 + n1y * u2 + n2y * v2 + n110y * wu + n011y * uv + n101y * vw;
+        const nz = n0z * w2 + n1z * u2 + n2z * v2 + n110z * wu + n011z * uv + n101z * vw;
+        const nl = Math.hypot(nx, ny, nz), inl = nl > 1e-12 ? 1 / nl : 0;
+        outNrm[gi] = nx * inl; outNrm[gi + 1] = ny * inl; outNrm[gi + 2] = nz * inl;
+        if (outUv) {
+          const ui = (t * nGrid + g) * 2;
+          outUv[ui] = u0u * w + u1u * u + u2u * v;
+          outUv[ui + 1] = u0v * w + u1v * u + u2v * v;
+        }
+      }
+      for (let s = 0; s < nSub; s++) {
+        const o = (t * nSub + s) * 3, base = t * nGrid;
+        outIdx[o] = base + sub[s * 3];
+        outIdx[o + 1] = base + sub[s * 3 + 1];
+        outIdx[o + 2] = base + sub[s * 3 + 2];
+      }
+    }
+
+    const outGeo = new THREE.BufferGeometry();
+    outGeo.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
+    outGeo.setAttribute('normal', new THREE.BufferAttribute(outNrm, 3));
+    if (outUv) outGeo.setAttribute('uv', new THREE.BufferAttribute(outUv, 2));
+    outGeo.setIndex(new THREE.BufferAttribute(outIdx, 1));
+    outGeo.computeBoundingBox();
+    outGeo.computeBoundingSphere();
+    return { geo: outGeo, inTris: nTris, outTris: nTris * nSub };
+  }
+
+  function prepOemBody(root) {
+    const byName = {};
+    root.traverse(o => { if (o.isMesh && o.name) byName[o.name] = o; });
+    const t0 = performance.now();
+    const rec = { hidden: [], tucked: {}, pn: {} };
+    // 1) hide the aftermarket boxy widebody bolt-on kit (fender flares / splitter / skirts / diffuser)
+    for (const n of OEM_WIDEBODY) {
+      const o = byName[n];
+      if (!o) continue;
+      o.visible = false;
+      if (o.parent) o.parent.remove(o);
+      rec.hidden.push(n);
+    }
+    // 2) tuck rims / tires / brake discs 0.058 m inward along world X (|x| > 0.30 m = outboard verts)
+    const tv = new THREE.Vector3(), mwi = new THREE.Matrix4();
+    for (const n of OEM_WHEELS) {
+      const o = byName[n];
+      if (!o || !o.geometry) continue;
+      const pos = o.geometry.attributes.position;
+      const mw = o.matrixWorld;
+      mwi.copy(mw).invert();
+      let moved = 0;
+      for (let i = 0; i < pos.count; i++) {
+        tv.fromBufferAttribute(pos, i).applyMatrix4(mw);
+        let dx = 0;
+        if (tv.x > 0.30) dx = -OEM_TUCK; else if (tv.x < -0.30) dx = OEM_TUCK;
+        if (dx) { tv.x += dx; tv.applyMatrix4(mwi); pos.setXYZ(i, tv.x, tv.y, tv.z); moved++; }
+      }
+      pos.needsUpdate = true;
+      o.geometry.computeBoundingBox();
+      o.geometry.computeBoundingSphere();
+      rec.tucked[n] = moved;
+    }
+    // 3) curved cubic Bézier PN-Triangle tessellation (per-object N identical to the Cycles bake)
+    for (const [n, N] of OEM_PN) {
+      const o = byName[n];
+      if (!o || !o.geometry) continue;
+      const r = pnSubdivideGeometry(o.geometry, N, 35.0);
+      o.geometry.dispose();
+      o.geometry = r.geo;
+      rec.pn[n] = { n: N, inTris: r.inTris, outTris: r.outTris };
+    }
+    root.userData.oemMeshes = byName;
+    rec.ms = Math.round(performance.now() - t0);
+    FL5.stats.oemBody = rec;
+    return rec;
+  }
+
   function applyGLBShell(gltf) {
     const root = gltf.scene;
     root.updateMatrixWorld(true);
+    prepOemBody(root);
     buildLiveryUVs(root);
     let box = new THREE.Box3().setFromObject(root);
     let size = box.getSize(new THREE.Vector3());
@@ -1737,12 +2016,11 @@ function main() {
           name: rawName,
           color: new THREE.Color(PAINTS[currentPaint].hex),
           map: m.map || null,
-          roughness: 0.24,
-          metalness: 0.06,
+          roughness: 0.19,
+          metalness: 0.08,
           clearcoat: 1.0,
-          clearcoatRoughness: 0.045,
-          ior: 1.5,
-          reflectivity: 0.9,
+          clearcoatRoughness: 0.028,
+          ior: 1.54,
           envMapIntensity: 1.15,
           transparent: false,
           depthWrite: true
@@ -1755,16 +2033,15 @@ function main() {
         const isInside = /inside/i.test(nm);
         out = new THREE.MeshPhysicalMaterial({
           name: rawName,
-          color: new THREE.Color(0x05080f),
-          roughness: 0.025,
-          metalness: 0.04,
+          color: new THREE.Color(isInside ? 0x0d131b : 0x1b2634),
+          roughness: 0.02,
+          metalness: 0.0,
           clearcoat: 1.0,
-          clearcoatRoughness: 0.02,
+          clearcoatRoughness: 0.012,
           ior: 1.52,
-          reflectivity: 0.95,
-          envMapIntensity: isInside ? 0.65 : 1.85,
+          envMapIntensity: isInside ? 0.45 : 1.9,
           transparent: true,
-          opacity: isInside ? 0.38 : 0.68,
+          opacity: isInside ? 0.12 : 0.3,
           depthWrite: false
         });
         out.userData.env0 = out.envMapIntensity;
@@ -1773,12 +2050,17 @@ function main() {
         if (!GLB_FADE_MATS.includes(out)) GLB_FADE_MATS.push(out);
       } else if (/interior|seatbelt/i.test(nm)) {
         if (m.map) m.map.anisotropy = 4;
-        m.roughness = 0.78;
+        m.roughness = 0.74;
         m.metalness = 0.02;
-        m.envMapIntensity = 0.42;
+        m.envMapIntensity = 0.8;
         m.transparent = false;
         m.depthWrite = true;
-        m.userData.env0 = 0.42;
+        // Forzavista Recaro-red cabin: colour the GLB's untextured seat "ColourZone" materials red
+        if (/InteriorColourZone/i.test(nm)) m.color.setHex(0xbb1723);
+        else if (/InteriorTillingColou/i.test(nm)) m.color.setHex(0x98121b);
+        else if (/InteriorTillingA/i.test(nm)) m.color.setHex(0x5c1015);
+        else if (/InteriorA/i.test(nm)) m.envMapIntensity = 0.55;
+        m.userData.env0 = m.envMapIntensity;
         m.userData.baseOpacity = 1.0;
         if (!GLB_FADE_MATS.includes(m)) GLB_FADE_MATS.push(m);
       } else if (/carbon/i.test(nm)) {
@@ -1834,12 +2116,11 @@ function main() {
             .replace('#include <common>', '#include <common>\nvarying vec3 vLightW;')
             .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' +
               'float lLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));\n' +
-              'if (vLightW.z > 1.2) {\n' +
-              '  float drl = smoothstep(0.62, 0.88, lLum);\n' +
-              '  totalEmissiveRadiance += vec3(1.55, 1.70, 2.05) * drl;\n' +
-              '} else if (vLightW.z < -1.2) {\n' +
-              '  float tailGlow = smoothstep(0.46, 0.82, lLum);\n' +
-              '  totalEmissiveRadiance += vec3(1.95, 0.06, 0.04) * tailGlow;\n' +
+              'float lGlow = mix(0.32, 1.0, smoothstep(0.15, 0.80, lLum));\n' +
+              'if (vLightW.z > 1.7 && vLightW.y > 0.46) {\n' +
+              '  totalEmissiveRadiance += vec3(1.5, 1.72, 2.15) * lGlow;\n' +
+              '} else if (vLightW.z < -1.7 && vLightW.y > 0.62) {\n' +
+              '  totalEmissiveRadiance += vec3(2.05, 0.06, 0.04) * lGlow;\n' +
               '}');
         };
         out.userData.env0 = 1.65;
@@ -1878,10 +2159,10 @@ function main() {
         m.userData.env0 = 0.85;
         if (!GLB_SHELL_MATS.includes(m)) GLB_SHELL_MATS.push(m);
       } else if (rimKey.test(nm)) {
-        if (m.map) m.map.anisotropy = 8;
-        m.metalness = 0.88;
-        m.roughness = 0.22;
-        m.envMapIntensity = 1.45;
+        if (m.map) m.map.anisotropy = 16;
+        m.metalness = 0.9;
+        m.roughness = 0.2;
+        m.envMapIntensity = 1.65;
         if (!WHEEL_MATS.includes(m)) WHEEL_MATS.push(m);
       } else if (tireKey.test(nm)) {
         if (m.map) m.map.anisotropy = 8;
@@ -1890,10 +2171,10 @@ function main() {
         m.roughness = 0.84;
         m.envMapIntensity = 0.42;
       } else if (discKey.test(nm)) {
-        if (m.map) m.map.anisotropy = 8;
-        m.metalness = 0.94;
-        m.roughness = 0.24;
-        m.envMapIntensity = 1.55;
+        if (m.map) m.map.anisotropy = 16;
+        m.metalness = 0.95;
+        m.roughness = 0.22;
+        m.envMapIntensity = 1.65;
       } else if (shellKeys.test(nm)) {
         if (m.map) m.map.anisotropy = 4;
         m.envMapIntensity = 0.75;
@@ -2020,8 +2301,23 @@ function main() {
     size = box.getSize(new THREE.Vector3());
     const finalCenter = box.getCenter(new THREE.Vector3());
     aoBlob.position.set(finalCenter.x, 0.002, finalCenter.z);
-    aoBlob.scale.set(size.x / 2.02, 1, size.z / 4.59);
+    // Cycles floor bake was rendered on a 4.0 × 7.0 m plane in raw glTF world units → scale by the same factor as the car
+    const floorK = size.z / (parseFloat(FL5.stats.glbRaw[2]) || 4.97);
+    aoBlob.scale.set(floorK, 1, floorK);
+    FL5.stats.floorBlob = { k: +floorK.toFixed(3), pos: [+finalCenter.x.toFixed(2), +finalCenter.z.toFixed(2)] };
     FL5.stats.glbFinal = [size.x.toFixed(2), size.y.toFixed(2), size.z.toFixed(2)];
+
+    // Seat the cabin beauty light between the front seats (world space, after alignment)
+    {
+      const oemMesh = root.userData.oemMeshes || {};
+      const seatBox = new THREE.Box3();
+      for (const sn of ['Object_18', 'Object_20']) if (oemMesh[sn]) seatBox.union(new THREE.Box3().setFromObject(oemMesh[sn]));
+      if (!seatBox.isEmpty()) {
+        const sc = seatBox.getCenter(new THREE.Vector3());
+        cabinLight.position.set(sc.x, Math.min(sc.y + 0.16, 0.98), sc.z);
+        FL5.stats.cabinLight = cabinLight.position.toArray().map(v => +v.toFixed(2));
+      }
+    }
 
     shellRootG = new THREE.Group();
     scene.add(shellRootG);

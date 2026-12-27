@@ -40,7 +40,7 @@ function main() {
   const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.05, 100);
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth * 0.5, window.innerHeight * 0.5), 0.26, 0.22, 0.93);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth * 0.5, window.innerHeight * 0.5), 0.11, 0.20, 0.99);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   camera.position.set(4.7, 2.85, 5.55);
@@ -63,9 +63,9 @@ function main() {
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
 
-  const hemi = new THREE.HemisphereLight(0x2a3b55, 0x0a0c10, 0.32);
+  const hemi = new THREE.HemisphereLight(0x3a4b68, 0x0e1116, 0.45);
   scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xcfe0ff, 1.9);
+  const key = new THREE.DirectionalLight(0xdce8ff, 1.42);
   key.position.set(4.5, 7.5, 3.5);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -817,7 +817,12 @@ function main() {
     controls.update();
   }
   const VIEWS = {
-    exterior() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([4.7, 2.85, 5.55], [0, 0.62, 0]); },
+    exterior() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([4.15, 2.15, 4.75], [0, 0.58, 0.05]); },
+    left() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([5.2, 0.92, 0.0], [0, 0.66, 0.0]); },
+    right() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([-5.2, 0.92, 0.0], [0, 0.66, 0.0]); },
+    top() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([0.02, 6.6, 0.25], [0, 0.65, -0.05]); },
+    hood() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([0.02, 3.15, 2.20], [0, 0.72, 1.32]); },
+    rear() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([0.0, 1.55, -4.65], [0, 0.60, -1.65]); },
     engine() { setExplodeUI(0); setXrayUI(prevSavedXray = 0.85); camTo([1.25, 0.95, 2.45], [0, 0.55, 1.05]); },
     chassis() { setXrayUI(prevSavedXray = 0.25); setExplodeUI(0.55); camTo([2.6, 0.55, 3.3], [0, 0.28, 0]); },
     cabin() { setExplodeUI(0); setXrayUI(prevSavedXray = 0.8); camTo([2.9, 1.75, -3.3], [0, 0.55, -0.35]); }
@@ -887,7 +892,12 @@ function main() {
     navCount.textContent = activeChapter >= 0 ? (activeChapter + 1) + '/8' : '-/8';
     PINS.forEach(p => p.el.classList.toggle('active', p.idx === activeChapter));
   }
-  function setPins(v) { PINS.forEach(p => p.o.visible = v); }
+  const pinChk = document.getElementById('pinChk');
+  function setPins(v) {
+    PINS.forEach(p => p.o.visible = v);
+    if (pinChk && pinChk.checked !== !!v) pinChk.checked = !!v;
+  }
+  if (pinChk) pinChk.addEventListener('change', () => setPins(pinChk.checked));
   function gotoChapter(i) {
     demoMode = true;
     btnDemo.textContent = '⏹ 退出演示';
@@ -905,6 +915,7 @@ function main() {
     activeChapter = -1;
     particlesActive = false;
     cardEl.classList.remove('on');
+    setPins(false);
     refreshNav();
   }
   btnDemo.addEventListener('click', () => {
@@ -924,6 +935,7 @@ function main() {
     el.addEventListener('click', ev => { ev.stopPropagation(); gotoChapter(idx); });
     const o = new CSS2DObject(el);
     o.position.set(x, y, z);
+    o.visible = false;
     parent.add(o);
     PINS.push({ idx, el, o });
   }
@@ -964,7 +976,7 @@ function main() {
     FL5.stats.offlineReady = true;
     loaderEl.style.display = 'none';
   }
-  const introFrom = V(9.8, 4.9, 11.0), introTo = V(4.7, 2.85, 5.55);
+  const introFrom = V(8.8, 4.3, 9.8), introTo = V(4.15, 2.15, 4.75);
   const tmpV = new THREE.Vector3();
   controls.autoRotate = true;
   controls.autoRotateSpeed = 0.7;
@@ -1009,10 +1021,10 @@ function main() {
     controls.target.copy(lastTarget);
     controls.update();
     controls.autoRotate = !userTouched;
-    setPins(true);
+    setPins(demoMode);
   }
   btnTour.addEventListener('click', () => touring ? stopTour() : startTour());
-  btnReset.addEventListener('click', () => { if (touring) stopTour(); setXrayUI(0); setExplodeUI(0); camTo([4.7, 2.85, 5.55], [0, 0.62, 0]); });
+  btnReset.addEventListener('click', () => { if (touring) stopTour(); setXrayUI(0); setExplodeUI(0); camTo([4.15, 2.15, 4.75], [0, 0.58, 0.05]); });
 
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -1065,6 +1077,9 @@ function main() {
     getPaint: () => currentPaint,
     setWheel: k => setWheel(k),
     getWheel: () => currentWheel,
+    setLivery: k => setLivery(k),
+    getLivery: () => currentLivery,
+    liveries: () => Object.keys(LIVERIES),
     paints: () => Object.keys(PAINTS),
     wheels: () => Object.keys(WHEELS),
     tour(on) { on ? startTour() : stopTour(); },
@@ -1196,6 +1211,7 @@ function main() {
     return c;
   }
   const LIVERIES = {
+    taihou: { baked: 'livery/taihou_fl5_4k.webp', paint: 'red' },
     off: null,
     n4: { gen: genN4, edge: [143, 16, 22] },
     n3: { gen: genN3, edge: [16, 18, 22] },
@@ -1203,6 +1219,8 @@ function main() {
     utaha: { img: 'livery/utaha.png' },
     mai: { img: 'livery/mai.png' }
   };
+  const liveryState = { tex: null, baked: false, edge: new THREE.Color(0x4a090d) };
+  const liveryCache = new Map();
   function edgeColorFrom(src, w, h) {
     const t = document.createElement('canvas'); t.width = 8; t.height = 8;
     const g = t.getContext('2d');
@@ -1254,36 +1272,242 @@ function main() {
 
   function setLivery(name) {
     currentLivery = name;
+    if (liverySel && liverySel.value !== name) liverySel.value = name;
     if (!PAINT_MATS.length) return;
     const conf = LIVERIES[name];
-    const apply = tex => {
+    const apply = (tex, isBaked) => {
+      liveryState.tex = tex;
+      liveryState.baked = !!isBaked;
+      if (tex && !isBaked) {
+        liveryState.edge = conf.edge
+          ? new THREE.Color(conf.edge[0] / 255, conf.edge[1] / 255, conf.edge[2] / 255)
+          : edgeColorFrom(conf._img, conf._img.width, conf._img.height);
+      }
       for (const sh of LIVERY_SHADERS) {
         if (!sh.uniforms || !sh.uniforms.uLiveryOn) continue;
         sh.uniforms.uLiveryTex.value = tex;
         sh.uniforms.uLiveryOn.value = tex ? 1 : 0;
-      }
-      if (tex) {
-        const ec = conf.edge ? new THREE.Color(conf.edge[0] / 255, conf.edge[1] / 255, conf.edge[2] / 255)
-          : edgeColorFrom(conf._img, conf._img.width, conf._img.height);
-        for (const sh of LIVERY_SHADERS) if (sh.uniforms && sh.uniforms.uEdgeCol) sh.uniforms.uEdgeCol.value = ec;
+        if (sh.uniforms.uBakedMode) sh.uniforms.uBakedMode.value = isBaked ? 1 : 0;
+        if (sh.uniforms.uEdgeCol) sh.uniforms.uEdgeCol.value = liveryState.edge;
       }
       FL5.stats.livery = name;
     };
-    if (!conf) { apply(null); return; }
-    if (conf.gen) { const t = new THREE.CanvasTexture(conf.gen()); t.colorSpace = THREE.SRGBColorSpace; apply(t); return; }
-    new THREE.TextureLoader().load(conf.img, tx => {
+    if (!conf) { apply(null, false); return; }
+    if (conf.paint && currentPaint !== conf.paint) setPaint(conf.paint);
+    if (liveryCache.has(name)) {
+      apply(liveryCache.get(name), !!conf.baked);
+      return;
+    }
+    if (conf.gen) {
+      const t = new THREE.CanvasTexture(conf.gen());
+      t.colorSpace = THREE.SRGBColorSpace;
+      liveryCache.set(name, t);
+      apply(t, false);
+      return;
+    }
+    const url = conf.baked || conf.img;
+    new THREE.TextureLoader().load(url, tx => {
       tx.colorSpace = THREE.SRGBColorSpace;
       tx.wrapS = tx.wrapT = THREE.ClampToEdgeWrapping;
+      tx.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
       conf._img = tx.image;
+      liveryCache.set(name, tx);
       FL5.stats.liveryTex = [tx.image.width, tx.image.height];
-      apply(tx);
-    }, undefined, () => apply(null));
+      if (currentLivery === name) apply(tx, !!conf.baked);
+    }, undefined, () => { if (currentLivery === name) apply(null, false); });
   }
 
   const liverySel = document.getElementById('liverySel');
   liverySel.addEventListener('change', () => setLivery(liverySel.value));
   paintSel.addEventListener('change', () => setPaint(paintSel.value));
   wheelSel.addEventListener('change', () => setWheel(wheelSel.value));
+  document.querySelectorAll('.angle-row button[data-angle]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const a = btn.getAttribute('data-angle');
+      if (VIEWS[a]) { if (touring) stopTour(); VIEWS[a](); }
+    });
+  });
+
+  // Studio 6-view gallery modal (<dialog closedby="any"> + Safari light-dismiss fallback)
+  (() => {
+    const dlg = document.getElementById('galleryModal');
+    const btn = document.getElementById('btnGallery');
+    const imgEl = document.getElementById('galImg');
+    const capEl = document.getElementById('galCap');
+    const thumbsEl = document.getElementById('galThumbs');
+    if (!dlg || !btn) return;
+    const SHOTS = [
+      { src: 'shots/taihou/01_left.webp', label: '主驾左侧', cap: '主驾左侧 · 校园大凤 + 翼子板 Q 版 + 后视镜 / 尾翼端板飞翼徽标' },
+      { src: 'shots/taihou/02_right.webp', label: '副驾右侧', cap: '副驾右侧 · 兔女郎大凤 + 樱花光影 + 后视镜 / 尾翼端板飞翼徽标' },
+      { src: 'shots/taihou/03_hood.webp', label: '机盖特写', cap: '机盖定稿 · 大凤 μ 折扇五线谱 + 碳纤维散热口精准避让 + TAIHOU RACING' },
+      { src: 'shots/taihou/04_top.webp', label: '俯视全车', cap: '俯视总览 · 机盖 + 车顶红黑白金几何拉花 + 双侧后视镜飞翼标' },
+      { src: 'shots/taihou/05_rear.webp', label: '车尾高位', cap: '车尾定稿 · 经典白金黑撞色 + 香槟金樱花后杠 + 鸭尾 9 只 Q 版大凤' },
+      { src: 'shots/taihou/06_ducktail.webp', label: '鸭尾 9 大凤', cap: '鸭尾微距 · 2+2+1(μ居C位)+2+2 实车打印级 9 只 Q 版大凤' }
+    ];
+    const thumbBtns = [];
+    const selectShot = idx => {
+      const s = SHOTS[idx];
+      imgEl.src = s.src;
+      imgEl.alt = s.label;
+      capEl.textContent = s.cap;
+      thumbBtns.forEach((b, i) => b.classList.toggle('on', i === idx));
+    };
+    SHOTS.forEach((s, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.innerHTML = '<img loading="lazy" src="' + s.src + '" alt="' + s.label + '"><span>' + s.label + '</span>';
+      b.addEventListener('click', () => selectShot(i));
+      thumbsEl.appendChild(b);
+      thumbBtns.push(b);
+    });
+    selectShot(0);
+    btn.addEventListener('click', () => dlg.showModal());
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = e => {
+        const r = dlg.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      dlg.addEventListener('pointerdown', e => { pressedOutside = outside(e); });
+      dlg.addEventListener('pointerup', e => { if (pressedOutside && outside(e)) dlg.close(); });
+    }
+  })();
+
+  // Runtime deterministic 12-tile UV generator matching Cycles 4K bake on unmodified fl5.glb (CC BY-NC-ND compliant)
+  function buildLiveryUVs(root) {
+    const clamp01 = v => (v < 0 ? 0 : (v > 1 ? 1 : v));
+    const Y_LEFT_MAX = 2.640, Y_LEFT_MIN = -2.484, Z_SIDE_MIN = 0.040, Z_SIDE_MAX = 1.321;
+    const X_HOOD_HALF = 0.72, Y_HOOD_MIN = 1.07, Y_HOOD_MAX = 2.39;
+    const X_ROOF_HALF = 0.56, Y_ROOF_REAR = -1.46, Y_ROOF_FRONT = 0.50;
+    const X_REAR_HALF = 0.98, Z_REAR_MIN = 0.22, Z_REAR_MAX = 0.91;
+    const X_DUCK_HALF = 0.72, Y_DUCK_REAR = -2.38, Y_DUCK_FRONT = -2.14;
+    const MIRROR_Y_MIN = 0.50, MIRROR_Y_MAX = 0.73, MIRROR_Z_MIN = 0.86, MIRROR_Z_MAX = 1.03, MIRROR_X_MIN = 0.96, MIRROR_X_MAX = 1.14;
+    const WING_Y_MIN = -2.34, WING_Y_MAX = -1.80, WING_Z_MIN = 1.00, WING_Z_MAX = 1.18;
+
+    const classify = (cx, cy, cz, nx, ny, nz, isTrim) => {
+      if (isTrim && Math.abs(cx) < 0.08 && cy >= -1.36 && cy <= -1.18 && cz > 1.33) return 11; // black_trim (sharkfin)
+      if (Math.abs(cx) > 0.95 && cy >= MIRROR_Y_MIN && cy <= MIRROR_Y_MAX && cz >= MIRROR_Z_MIN && cz <= MIRROR_Z_MAX) {
+        if (cz > 0.905 && (nz > 0.05 || ny > 0.15 || (cx < 0 && nx < -0.25) || (cx > 0 && nx > 0.25))) return cx < 0 ? 6 : 7;
+        if (cz <= 0.905) return 11;
+        return 10;
+      }
+      if (cy < -1.78 && cz > 0.99) {
+        if (cx < -0.58 && nx < -0.45) return 8;
+        if (cx > 0.58 && nx > 0.45) return 9;
+        if (isTrim && Math.abs(cx) < 0.56 && cz < 1.14 && Math.abs(nz) < 0.65) return 11;
+        return 10;
+      }
+      if (isTrim) {
+        if (cy < -2.10 && cz < 0.245) return 11;
+        if (cy > 2.05 && cz < 0.165) return 11;
+        if (cz < 0.115) return 11;
+        if (cy >= 0.85 && cy <= 1.18 && cz > 0.80 && Math.abs(cx) < 0.82) return 11;
+      }
+      if (Math.abs(cx) <= X_DUCK_HALF && cy >= Y_DUCK_REAR && cy <= -1.98 && cz >= 0.875 && cz <= 1.06 && nz > 0.12) return 5;
+      if (Math.abs(cx) <= X_ROOF_HALF && cy >= Y_ROOF_REAR && cy <= Y_ROOF_FRONT && cz >= 1.25 && nz > 0.60) return 3;
+      if (Math.abs(cx) <= X_HOOD_HALF && cy >= Y_HOOD_MIN && cy <= Y_HOOD_MAX && cz >= 0.64 && nz > 0.40) return 2;
+      if (nx < -0.32 && cx < -0.42) return 0;
+      if (nx > 0.32 && cx > 0.42) return 1;
+      if (ny < -0.35 && cy < -1.95 && cz >= 0.21 && cz <= 0.91 && Math.abs(cx) <= X_REAR_HALF) return 4;
+      return 10;
+    };
+
+    const writeUV = (tile, x, y, z, out, off) => {
+      let u = 0, v = 0;
+      switch (tile) {
+        case 0: // left
+          u = 0.010 + clamp01((Y_LEFT_MAX - y) / (Y_LEFT_MAX - Y_LEFT_MIN)) * 0.980;
+          v = 0.755 + clamp01((z - Z_SIDE_MIN) / (Z_SIDE_MAX - Z_SIDE_MIN)) * 0.235;
+          break;
+        case 1: // right
+          u = 0.010 + clamp01((y - Y_LEFT_MIN) / (Y_LEFT_MAX - Y_LEFT_MIN)) * 0.980;
+          v = 0.505 + clamp01((z - Z_SIDE_MIN) / (Z_SIDE_MAX - Z_SIDE_MIN)) * 0.235;
+          break;
+        case 2: // hood
+          u = 0.010 + clamp01((X_HOOD_HALF - x) / (2 * X_HOOD_HALF)) * 0.430;
+          v = 0.130 + clamp01((Y_HOOD_MAX - y) / (Y_HOOD_MAX - Y_HOOD_MIN)) * 0.355;
+          break;
+        case 3: // roof
+          u = 0.455 + clamp01((x + X_ROOF_HALF) / (2 * X_ROOF_HALF)) * 0.200;
+          v = 0.130 + clamp01((y - Y_ROOF_REAR) / (Y_ROOF_FRONT - Y_ROOF_REAR)) * 0.355;
+          break;
+        case 4: // rear
+          u = 0.670 + clamp01((x + X_REAR_HALF) / (2 * X_REAR_HALF)) * 0.320;
+          v = 0.230 + clamp01((z - Z_REAR_MIN) / (Z_REAR_MAX - Z_REAR_MIN)) * 0.255;
+          break;
+        case 5: // ducktail
+          u = 0.670 + clamp01((x + X_DUCK_HALF) / (2 * X_DUCK_HALF)) * 0.320;
+          v = 0.130 + clamp01((y - Y_DUCK_REAR) / (Y_DUCK_FRONT - Y_DUCK_REAR)) * 0.085;
+          break;
+        case 6: // mirror_l
+          u = 0.010 + clamp01((-x - MIRROR_X_MIN) / (MIRROR_X_MAX - MIRROR_X_MIN)) * 0.120;
+          v = 0.010 + clamp01(0.55 * ((y - MIRROR_Y_MIN) / (MIRROR_Y_MAX - MIRROR_Y_MIN)) + 0.45 * ((z - 0.90) / (MIRROR_Z_MAX - 0.90))) * 0.105;
+          break;
+        case 7: // mirror_r
+          u = 0.145 + clamp01((x - MIRROR_X_MIN) / (MIRROR_X_MAX - MIRROR_X_MIN)) * 0.120;
+          v = 0.010 + clamp01(0.55 * ((y - MIRROR_Y_MIN) / (MIRROR_Y_MAX - MIRROR_Y_MIN)) + 0.45 * ((z - 0.90) / (MIRROR_Z_MAX - 0.90))) * 0.105;
+          break;
+        case 8: // wing_l
+          u = 0.280 + clamp01((WING_Y_MAX - y) / (WING_Y_MAX - WING_Y_MIN)) * 0.120;
+          v = 0.010 + clamp01((z - WING_Z_MIN) / (WING_Z_MAX - WING_Z_MIN)) * 0.105;
+          break;
+        case 9: // wing_r
+          u = 0.415 + clamp01((y - WING_Y_MIN) / (WING_Y_MAX - WING_Y_MIN)) * 0.120;
+          v = 0.010 + clamp01((z - WING_Z_MIN) / (WING_Z_MAX - WING_Z_MIN)) * 0.105;
+          break;
+        case 11: // black_trim
+          u = 0.780 + clamp01((x + 1.2) / 2.4) * 0.210;
+          v = 0.010 + clamp01((y + 2.6) / 5.2) * 0.105;
+          break;
+        default: // red_body
+          u = 0.550 + clamp01((x + 1.2) / 2.4) * 0.215;
+          v = 0.010 + clamp01((y + 2.6) / 5.2) * 0.105;
+          break;
+      }
+      out[off] = u;
+      out[off + 1] = v;
+    };
+
+    const tv = new THREE.Vector3();
+    let builtTris = 0;
+    root.traverse(o => {
+      if (!o.isMesh || !o.geometry) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const paintMatch = mats.find(m => m && /(Paint_Material|Coloured_Material|Base_Material)$/i.test((m.name || '').trim()));
+      if (!paintMatch) return;
+      const isTrim = /(Coloured_Material|Base_Material)$/i.test((paintMatch.name || '').trim());
+      if (o.geometry.index) o.geometry = o.geometry.toNonIndexed();
+      const pos = o.geometry.attributes.position;
+      const nVerts = pos.count;
+      const uvArr = new Float32Array(nVerts * 2);
+      const mw = o.matrixWorld;
+      for (let i = 0; i + 2 < nVerts; i += 3) {
+        tv.fromBufferAttribute(pos, i).applyMatrix4(mw);
+        const x0 = tv.x, y0 = -tv.z, z0 = tv.y;
+        tv.fromBufferAttribute(pos, i + 1).applyMatrix4(mw);
+        const x1 = tv.x, y1 = -tv.z, z1 = tv.y;
+        tv.fromBufferAttribute(pos, i + 2).applyMatrix4(mw);
+        const x2 = tv.x, y2 = -tv.z, z2 = tv.y;
+
+        const cx = (x0 + x1 + x2) / 3, cy = (y0 + y1 + y2) / 3, cz = (z0 + z1 + z2) / 3;
+        const e1x = x1 - x0, e1y = y1 - y0, e1z = z1 - z0;
+        const e2x = x2 - x0, e2y = y2 - y0, e2z = z2 - z0;
+        let nx = e1y * e2z - e1z * e2y;
+        let ny = e1z * e2x - e1x * e2z;
+        let nz = e1x * e2y - e1y * e2x;
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        nx /= nl; ny /= nl; nz /= nl;
+
+        const tile = classify(cx, cy, cz, nx, ny, nz, isTrim);
+        writeUV(tile, x0, y0, z0, uvArr, i * 2);
+        writeUV(tile, x1, y1, z1, uvArr, (i + 1) * 2);
+        writeUV(tile, x2, y2, z2, uvArr, (i + 2) * 2);
+        builtTris++;
+      }
+      o.geometry.setAttribute('aLivUv', new THREE.BufferAttribute(uvArr, 2));
+    });
+    FL5.stats.liveryUvTris = builtTris;
+  }
 
   (function initShellSwap() {
     const SHELL_URL = 'models/fl5.glb';
@@ -1305,6 +1529,7 @@ function main() {
   function applyGLBShell(gltf) {
     const root = gltf.scene;
     root.updateMatrixWorld(true);
+    buildLiveryUVs(root);
     let box = new THREE.Box3().setFromObject(root);
     let size = box.getSize(new THREE.Vector3());
     if (size.x > size.z) {
@@ -1409,20 +1634,22 @@ function main() {
 
     for (const m of PAINT_MATS) {
       m.onBeforeCompile = sh => {
-        sh.uniforms.uLiveryOn = { value: 0 };
-        sh.uniforms.uLiveryTex = { value: null };
-        sh.uniforms.uEdgeCol = { value: new THREE.Color(0x4a090d) };
+        sh.uniforms.uLiveryOn = { value: liveryState.tex ? 1 : 0 };
+        sh.uniforms.uBakedMode = { value: liveryState.baked ? 1 : 0 };
+        sh.uniforms.uLiveryTex = { value: liveryState.tex };
+        sh.uniforms.uEdgeCol = { value: liveryState.edge };
         sh.uniforms.uZRange = { value: new THREE.Vector2(-2.34, 2.36) };
         sh.uniforms.uYRange = { value: new THREE.Vector2(0.28, 1.30) };
         sh.vertexShader = sh.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vLivW;\nvarying vec3 vLivN;')
-          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLivW=(modelMatrix*vec4(transformed,1.0)).xyz;\nvLivN=normalize(mat3(modelMatrix)*objectNormal);');
+          .replace('#include <common>', '#include <common>\nattribute vec2 aLivUv;\nvarying vec2 vLivUv;\nvarying vec3 vLivW;\nvarying vec3 vLivN;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLivUv=aLivUv;\nvLivW=(modelMatrix*vec4(transformed,1.0)).xyz;\nvLivN=normalize(mat3(modelMatrix)*objectNormal);');
         sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vLivW;\nvarying vec3 vLivN;\nuniform float uLiveryOn;\nuniform sampler2D uLiveryTex;\nuniform vec3 uEdgeCol;\nuniform vec2 uZRange;\nuniform vec2 uYRange;')
-          .replace('#include <map_fragment>', '#include <map_fragment>\nif(uLiveryOn>0.5){\nvec3 ln=normalize(vLivN);\nfloat side=step(0.55,abs(ln.x));\nvec2 luv=vec2((vLivW.z-uZRange.x)/(uZRange.y-uZRange.x),(vLivW.y-uYRange.x)/(uYRange.y-uYRange.x));\nvec4 lt=texture2D(uLiveryTex,clamp(luv,vec2(0.002),vec2(0.998)));\ndiffuseColor.rgb=mix(uEdgeCol*(0.35+diffuseColor.r),lt.rgb,side);\n}');
+          .replace('#include <common>', '#include <common>\nvarying vec2 vLivUv;\nvarying vec3 vLivW;\nvarying vec3 vLivN;\nuniform float uLiveryOn;\nuniform float uBakedMode;\nuniform sampler2D uLiveryTex;\nuniform vec3 uEdgeCol;\nuniform vec2 uZRange;\nuniform vec2 uYRange;')
+          .replace('#include <map_fragment>', '#include <map_fragment>\nif(uLiveryOn>0.5){\nif(uBakedMode>0.5){\ndiffuseColor.rgb=texture2D(uLiveryTex,clamp(vLivUv,vec2(0.001),vec2(0.999))).rgb;\n}else{\nvec3 ln=normalize(vLivN);\nfloat side=step(0.55,abs(ln.x));\nvec2 luv=vec2((vLivW.z-uZRange.x)/(uZRange.y-uZRange.x),(vLivW.y-uYRange.x)/(uYRange.y-uYRange.x));\nvec4 lt=texture2D(uLiveryTex,clamp(luv,vec2(0.002),vec2(0.998)));\ndiffuseColor.rgb=mix(uEdgeCol*(0.35+diffuseColor.r),lt.rgb,side);\n}\n}');
         LIVERY_SHADERS.push(sh);
       };
     }
+    setLivery(liverySel ? liverySel.value : 'taihou');
 
     const wp = [];
     for (const o of wheelMeshes) {

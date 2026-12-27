@@ -1,19 +1,26 @@
-# Honda Civic Type R FL5 · 3D Cutaway Model
+# Honda Civic Type R FL5 · 3D Cutaway & Custom Itasha Showcase
 
-An interactive, fully procedural 3D cutaway model of the Honda Civic Type R (FL5) built with **Three.js** — no external 3D model files, every mesh generated in code.
+An interactive 3D cutaway & custom itasha livery showcase of the **Honda Civic Type R (FL5)** built with **Three.js** — featuring a **4K Cycles UV-baked Taihou (*Azur Lane*) full-body wrap**, interactive 6-view studio render gallery, X-Ray cutaway anatomy, explode view, paint/wheel switcher, and 100% offline-first vendored runtime.
 
-![Exterior](shots/shot-exterior-release.png)
+**Live Demo**: **https://liooo0.github.io/lio-fl5-3d/**
+
+![Taihou FL5 3D Exterior](shots/shot-exterior-release.png)
+![Taihou FL5 3D Six Views](shots/taihou-3d-6view.jpg)
 ![Engine Bay](shots/shot-engine-release.png)
 ![Chassis](shots/shot-chassis-release.png)
 ![Cabin](shots/shot-cabin-release.png)
 
 ## Features
 
-- **Full cutaway anatomy**: K20C1 2.0T engine (red valve cover, intake manifold, turbo, intercooler), 6MT transaxle, half shafts, MacPherson front + multilink rear suspension, Brembo calipers, exhaust with blue heat-shielded header → high-flow cat → triple center-exit tips, radiator, fuel tank, battery, interior (Recaro-style seats, flat-bottom wheel, dash)
-- **Sculpted body**: extruded side profile with vertex-sculpted tumblehome, plan taper, wheel-arch muscle bulges; fastback hatch silhouette; Championship White clearcoat paint
-- **X-Ray slider**: fade body shell opacity 1→0.05 to reveal internals; BiW framework fades in
-- **Explode view**: engine lifts, wheels push out, exhaust drops — all systems separate by direction
-- **Cinematic tour**: 8-station auto-flythrough (exterior orbit → dive into engine bay → turbo closeup → follow exhaust to tail → chassis → return) with HUD station names
+- **4K UV-Baked Taihou Itasha Wrap (Default Showcase)**: Full-body asymmetric custom livery baked as a `4096×4096` 12-tile WebP atlas (`livery/taihou_fl5_4k.webp`, 1.1 MB) in Blender 4.2 Cycles OptiX and mapped onto the unmodified FL5 body at runtime (`aLivUv` custom attribute across 164k triangles):
+  - **Driver Left**: Campus Taihou + cat + front fender chibi + `TAIHOU` quarter graphic + wing endplate & mirror wing emblems
+  - **Passenger Right**: Bunny Taihou + cherry blossom watermark + front fender chibi + wing endplate & mirror wing emblems
+  - **Hood & Roof**: Taihou μ fan + gold staves + `TAIHOU RACING` aligned around the carbon hood vent + roof red/black/white/gold V-chevron aligned around the shark-fin antenna
+  - **Rear & Ducktail**: White/black/champagne-gold (`#C6A36A`) bumper with 5-petal golden sakura + 9-chibi Taihou ducktail strip (`2+2+1+2+2`)
+- **Quick Camera Angles & Studio Render Lightbox**: One-click `3/4`, `左侧`, `右侧`, `俯视`, `车尾` camera presets plus an interactive 6-view finalized studio render modal (`🖼 痛车定稿六视角`)
+- **Paint, Wheel & Livery Switcher**: Switch freely between Championship White, Rallye Red, Crystal Black, forged matte-black / silver wheels, and 7 liveries (`Taihou 4K UV`, `Factory Solid`, `N4`, `N3`, `N1`, `Utaha`, `Mai`)
+- **Full Cutaway Anatomy**: K20C1 2.0T engine (red valve cover, intake manifold, turbo, intercooler), 6MT transaxle, half shafts, MacPherson front + multilink rear suspension, Brembo calipers, exhaust with blue heat-shielded header → high-flow cat → triple center-exit tips, radiator, fuel tank, battery, interior (Recaro-style seats, flat-bottom wheel, dash)
+- **X-Ray & Explode View**: Fade body shell opacity 1→0.05 to reveal internals and separate all mechanical subsystems by axis; optional numbered part pins & 8-chapter interactive tour
 - **Click any part**: raycaster picks labeled meshes, shows Chinese name tooltip that follows the part
 - **Intro camera glide**: 3-second eased entrance on load; auto-rotate until user interacts
 
@@ -37,14 +44,14 @@ Note: All dependencies are vendored directly in the repository; zero external ne
 ## Tech Notes
 
 - Three.js r160 (ES Modules + local vendor importmap, zero external CDN dependency)
-- Pure procedural geometry: ExtrudeGeometry, CylinderGeometry, TorusGeometry, TubeGeometry, CatmullRomCurve3 — zero model files
-- MeshPhysicalMaterial clearcoat for paint; RoomEnvironment PMREM for reflections
-- ~38k triangles, PCFSoft shadows (2048 map), ACES tone mapping
-- rAF loop wrapped in try/catch with `window.__fl5` test interface
+- Runtime 12-tile deterministic UV builder (`buildLiveryUVs`) attaching per-triangle `aLivUv` coordinates onto the unmodified `models/fl5.glb` at load time, sampling a `4096×4096` Cycles-baked WebP atlas with 16× anisotropic filtering
+- Procedural cutaway geometry (ExtrudeGeometry, CylinderGeometry, TorusGeometry, TubeGeometry, CatmullRomCurve3) + RoomEnvironment PMREM reflections + PCFSoft shadows (2048 map) + ACES Filmic tone mapping
+- Native `<dialog closedby="any">` gallery lightbox with light-dismiss fallback
+- rAF loop wrapped in try/catch with `window.__fl5` automated verification interface
 
-## Liveries
+## Liveries & Fan-Art Notice
 
-The abstract livery styles (N4 / N3 / N1) are procedurally generated. The two character itasha liveries (霞之丘诗羽 / Utaha Kasumigaoka from *Saenai Heroine no Sodatekata*, 樱岛麻衣 / Mai Sakurajima from *Seishun Buta Yarou*) are **user-made fan art projections, non-commercial display only**. All character rights belong to their respective original copyright holders (FNx A-1 Pictures / Kadokawa; CloverWorks / Kadokawa). Honda and Type R remain trademarks of Honda Motor Co.
+The abstract livery styles (N4 / N3 / N1) are procedurally generated. The character itasha liveries — **Taihou / 大凤** from *Azur Lane* (© Manjuu / Yongshi / Yostar), **Utaha Kasumigaoka / 霞之丘诗羽** from *Saenai Heroine no Sodatekata* (© A-1 Pictures / Kadokawa), and **Mai Sakurajima / 樱岛麻衣** from *Seishun Buta Yarou* (© CloverWorks / Kadokawa) — are **user-made non-commercial fan-art displays only**. All character copyrights remain with their respective rights holders. Honda, Civic, and Type R remain trademarks of Honda Motor Co., Ltd.
 
 ## License
 

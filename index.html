@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Honda Civic Type R FL5 · 3D 剖视</title>
+<title>Honda Civic Type R FL5 · 3D 剖视 & 大凤痛车展示</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23e10600'/><text x='16' y='21' font-size='14' text-anchor='middle' fill='%23fff' font-weight='bold'>R</text></svg>">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#070b12;
     font-family:system-ui,-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;}
@@ -15,14 +16,42 @@
   #title h1{margin:0;font-size:17px;letter-spacing:.5px;font-weight:700}
   #title .sub{margin-top:3px;font-size:11.5px;color:#ff4b3e;font-weight:600;letter-spacing:2px}
   #title .sub2{font-size:11px;color:#9fb0bd;margin-top:2px}
-  #panel{position:absolute;right:16px;top:16px;width:228px;padding:14px 16px}
+  #panel{position:absolute;right:16px;top:16px;width:244px;padding:14px 16px}
   #panel .row{display:flex;align-items:center;gap:8px;margin:9px 0;font-size:12.5px;color:#cfd8df}
-  #panel label{width:62px;flex:none}
+  #panel label{width:58px;flex:none}
+  #panel select{flex:1;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
   #panel input[type=range]{flex:1;accent-color:#e10600}
   #panel button{width:100%;margin-top:6px;padding:8px 0;border:none;border-radius:8px;
     background:#e10600;color:#fff;font-size:13.5px;font-weight:600;cursor:pointer;letter-spacing:1px}
   #panel button.ghost{background:rgba(255,255,255,.10)}
   #panel button:hover{filter:brightness(1.15)}
+  .angle-row{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:8px 0 4px}
+  #panel .angle-row button{margin:0;padding:5px 0;font-size:11px;font-weight:600;letter-spacing:0;border-radius:6px;
+    background:rgba(255,255,255,.09);color:#dce5ee;border:1px solid rgba(120,160,255,.20)}
+  #panel .angle-row button:hover{background:rgba(225,6,0,.85);border-color:rgba(255,110,100,.60);color:#fff}
+  #galleryModal{padding:0;border:1px solid rgba(120,160,255,.24);border-radius:14px;background:#0a0e17;
+    color:#e8ecf0;max-width:min(94vw,1120px);width:100%;max-height:92vh;box-shadow:0 24px 64px rgba(0,0,0,.75)}
+  #galleryModal[open]{display:flex;flex-direction:column}
+  #galleryModal:modal{overscroll-behavior:contain}
+  #galleryModal::backdrop{background:rgba(4,6,11,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    overflow:hidden;overscroll-behavior:contain}
+  .gal-head{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;
+    border-bottom:1px solid rgba(120,160,255,.14)}
+  .gal-head h1{margin:0;font-size:15px;font-weight:700;letter-spacing:.4px}
+  .gal-head form{margin:0}
+  .gal-close{background:rgba(255,255,255,.10);border:none;color:#e8ecf0;width:30px;height:30px;
+    border-radius:8px;font-size:15px;cursor:pointer;line-height:1}
+  .gal-close:hover{background:#e10600;color:#fff}
+  .gal-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;
+    background:#05070c;padding:12px;overflow:hidden}
+  .gal-stage img{max-width:100%;max-height:66vh;object-fit:contain;border-radius:8px}
+  .gal-cap{text-align:center;font-size:12px;color:#9fb0bd;padding:6px 14px 2px}
+  .gal-thumbs{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:10px 14px 14px}
+  .gal-thumbs button{background:rgba(255,255,255,.05);border:1.5px solid transparent;border-radius:8px;
+    padding:4px;cursor:pointer;color:#cfd8df;font-size:11px;display:flex;flex-direction:column;gap:4px;align-items:center}
+  .gal-thumbs button img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:5px;display:block}
+  .gal-thumbs button.on{border-color:#e10600;background:rgba(225,6,0,.18);color:#fff}
+  @media (max-width:680px){.gal-thumbs{grid-template-columns:repeat(3,1fr)}}
   #hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);
     padding:7px 18px;font-size:12px;color:#b9c6d0;white-space:nowrap}
   #hint b{color:#fff;font-weight:600}
@@ -118,15 +147,25 @@
       <option value="silver">锻造亮银</option>
     </select></div>
     <div class="row"><label>涂装</label><select id="liverySel" style="flex:1;background:#141a24;color:#dfe7f2;border:1px solid rgba(120,160,255,.25);border-radius:6px;padding:4px 6px;font-size:12px">
-      <option value="off">关闭</option>
+      <option value="taihou" selected>大凤定稿痛车 (4K UV)</option>
+      <option value="off">原厂纯色</option>
       <option value="n4">N4 几何切割</option>
       <option value="n3">N3 声波纹</option>
       <option value="n1">N1 细红线</option>
       <option value="utaha">霞之丘诗羽</option>
       <option value="mai">樱岛麻衣</option>
     </select></div>
+    <div class="angle-row" aria-label="快速视角">
+      <button type="button" data-angle="exterior">3/4</button>
+      <button type="button" data-angle="left">左侧</button>
+      <button type="button" data-angle="right">右侧</button>
+      <button type="button" data-angle="top">俯视</button>
+      <button type="button" data-angle="rear">车尾</button>
+    </div>
     <div class="row"><label>X光车壳</label><input id="xr" type="range" min="0" max="100" value="0"></div>
     <div class="row"><label>爆炸视图</label><input id="ex" type="range" min="0" max="100" value="0"></div>
+    <div class="row" style="justify-content:space-between;margin:6px 0"><label for="pinChk" style="width:auto">零件标注</label><input id="pinChk" type="checkbox" style="accent-color:#e10600;cursor:pointer"></div>
+    <button id="btnGallery" type="button" class="ghost">🖼 痛车定稿六视角</button>
     <button id="btnReset" class="ghost">复位视角</button>
   </div>
   <div id="station" class="card"></div>
@@ -143,6 +182,15 @@
     </div>
   </div>
 </div>
-<script type="module" src="app.js?v=30"></script>
+<dialog id="galleryModal" closedby="any" aria-labelledby="galTitle">
+  <div class="gal-head">
+    <h1 id="galTitle">FL5 大凤痛车 · 最终定稿六视角渲染</h1>
+    <form method="dialog"><button class="gal-close" autofocus aria-label="关闭">✕</button></form>
+  </div>
+  <div class="gal-stage"><img id="galImg" src="shots/taihou/01_left.webp" alt="主驾左侧定稿渲染"></div>
+  <div id="galCap" class="gal-cap">主驾左侧 · 校园大凤 + 翼子板 Q 版 + 后视镜 / 尾翼端板飞翼徽标</div>
+  <div id="galThumbs" class="gal-thumbs"></div>
+</dialog>
+<script type="module" src="app.js?v=33"></script>
 </body>
 </html>

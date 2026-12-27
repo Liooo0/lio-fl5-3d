@@ -1,7 +1,7 @@
 const http = require('http'), fs = require('fs'), path = require('path');
 const root = __dirname;
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css',
-  '.png':'image/png','.jpg':'image/jpeg','.md':'text/markdown; charset=utf-8','.json':'application/json'};
+  '.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.glb':'model/gltf-binary','.md':'text/markdown; charset=utf-8','.json':'application/json'};
 http.createServer((req,res)=>{
   let p = decodeURIComponent(req.url.split('?')[0]);
   if (p === '/') p = '/index.html';

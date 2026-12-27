@@ -43,9 +43,11 @@ Note: All dependencies are vendored directly in the repository; zero external ne
 
 ## Tech Notes
 
-- Three.js r160 (ES Modules + local vendor importmap, zero external CDN dependency)
-- Runtime 12-tile deterministic UV builder (`buildLiveryUVs`) attaching per-triangle `aLivUv` coordinates onto the unmodified `models/fl5.glb` at load time, sampling a `4096×4096` Cycles-baked WebP atlas with 16× anisotropic filtering
-- Procedural cutaway geometry (ExtrudeGeometry, CylinderGeometry, TorusGeometry, TubeGeometry, CatmullRomCurve3) + RoomEnvironment PMREM reflections + PCFSoft shadows (2048 map) + ACES Filmic tone mapping
+- Three.js r160 (ES Modules + local vendor importmap, zero external CDN dependency) with **4× hardware MSAA HalfFloat HDR** post-processing and a **35mm automotive camera lens**
+- Custom **Automotive Light-Tunnel Studio PMREM** environment + dark satin concrete showroom floor + **Cycles-baked raytraced ground contact shadow** (`livery/fl5_floor_ao.webp`)
+- Full **`MeshPhysicalMaterial`** automotive PBR pipeline: multi-layer clearcoat car paint (`clearcoat: 1.0`) + **Cycles-baked 2K raytraced body AO** (`livery/taihou_fl5_ao.webp`), crystal dark-tinted glass, procedural 2×2 twill carbon fiber hood vent, glowing FL5 LED white DRL & ruby-red taillight blades, piano-black aero trim, and OEM matte-black `CIVIC TYPE R` plate
+- Runtime 12-tile deterministic UV builder (`buildLiveryUVs`) attaching per-triangle `aLivUv` coordinates onto the **100% unmodified** `models/fl5.glb` at load time, sampling a `4096×4096` Cycles-baked WebP atlas with 16× anisotropic filtering
+- Procedural cutaway geometry (ExtrudeGeometry, CylinderGeometry, TorusGeometry, TubeGeometry, CatmullRomCurve3) + PCFSoft shadows (2048 map) + ACES Filmic tone mapping
 - Native `<dialog closedby="any">` gallery lightbox with light-dismiss fallback
 - rAF loop wrapped in try/catch with `window.__fl5` automated verification interface
 

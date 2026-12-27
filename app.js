@@ -21,37 +21,40 @@ function main() {
   const lerp = THREE.MathUtils.lerp;
   const ease = u => u * u * (3 - 2 * u);
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.84;
+  renderer.toneMappingExposure = 1.02;
   renderer.info.autoReset = false;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   document.body.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x070b12);
-  scene.fog = new THREE.Fog(0x070b12, 20, 60);
+  scene.background = new THREE.Color(0x07090d);
+  scene.fog = new THREE.Fog(0x07090d, 18, 48);
 
-
-  const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.05, 100);
-  const composer = new EffectComposer(renderer);
+  const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.05, 100);
+  // 4x hardware MSAA + HalfFloat HDR EffectComposer (prevents EffectComposer from disabling antialiasing!)
+  const composerRT = renderer.capabilities.isWebGL2
+    ? new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, { samples: 4, type: THREE.HalfFloatType })
+    : undefined;
+  const composer = new EffectComposer(renderer, composerRT);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth * 0.5, window.innerHeight * 0.5), 0.11, 0.20, 0.99);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth * 0.5, window.innerHeight * 0.5), 0.14, 0.28, 0.96);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
-  camera.position.set(4.7, 2.85, 5.55);
+  camera.position.set(4.85, 1.72, 5.55);
 
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, 0.62, 0);
+  controls.target.set(0, 0.56, 0.08);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.minDistance = 0.12;
   controls.maxDistance = 16;
-  controls.maxPolarAngle = Math.PI * 0.55;
+  controls.maxPolarAngle = Math.PI * 0.52;
 
   try { controls.zoomToCursor = true; } catch (_) {}
 
@@ -60,40 +63,99 @@ function main() {
   Object.assign(labelRenderer.domElement.style, { position: 'fixed', top: '0', left: '0', pointerEvents: 'none', zIndex: '9' });
   document.body.appendChild(labelRenderer.domElement);
 
+  // Custom Automotive Light-Tunnel Studio Environment (smooth reflection ribbons, zero boxy RoomEnvironment glare!)
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+  const studioEnvScene = (() => {
+    const es = new THREE.Scene();
+    es.background = new THREE.Color(0x07080c);
+    const addStrip = (w, h, col, int, x, y, z, rx, ry, rz) => {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(int), side: THREE.DoubleSide })
+      );
+      m.position.set(x, y, z);
+      m.rotation.set(rx || 0, ry || 0, rz || 0);
+      es.add(m);
+    };
+    // Twin overhead sleek automotive softbox strips
+    addStrip(0.95, 12.0, 0xf6f8ff, 4.6, -2.0, 5.2, 0.0, Math.PI / 2, 0, 0);
+    addStrip(0.95, 12.0, 0xf6f8ff, 4.6,  2.0, 5.2, 0.0, Math.PI / 2, 0, 0);
+    // Subtle center spine soft diffuser
+    addStrip(2.2, 10.0, 0xd8e0ee, 0.65, 0.0, 5.6, 0.0, Math.PI / 2, 0, 0);
+    // Side low-horizon specular accent ribbons (sculpts doors, fender flares, wheel spokes)
+    addStrip(11.0, 1.05, 0xe8eef8, 2.2, -7.2, 1.55, 0.0, 0,  Math.PI / 2, 0);
+    addStrip(11.0, 1.05, 0xfff0e2, 2.0,  7.2, 1.55, 0.0, 0, -Math.PI / 2, 0);
+    // High side fill panels
+    addStrip(10.0, 2.0, 0xb8c4d8, 0.75, -6.5, 3.8, 0.0, 0.35,  Math.PI / 2, 0);
+    addStrip(10.0, 2.0, 0xc8d0de, 0.75,  6.5, 3.8, 0.0, 0.35, -Math.PI / 2, 0);
+    // Front & rear soft rim strips
+    addStrip(6.5, 1.2, 0xf4f7ff, 2.4, 0.0, 2.8,  8.0, 0, Math.PI, 0);
+    addStrip(6.5, 1.2, 0xdce6f8, 2.2, 0.0, 3.0, -8.0, 0, 0, 0);
+    return es;
+  })();
+  scene.environment = pmrem.fromScene(studioEnvScene, 0.035).texture;
+  pmrem.dispose();
 
-  const hemi = new THREE.HemisphereLight(0x3a4b68, 0x0e1116, 0.45);
+  const hemi = new THREE.HemisphereLight(0xdce4f2, 0x101218, 0.38);
   scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xdce8ff, 1.42);
-  key.position.set(4.5, 7.5, 3.5);
+  const key = new THREE.DirectionalLight(0xfffaf4, 1.48);
+  key.position.set(5.2, 8.2, 5.0);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  key.shadow.camera.left = -3.6; key.shadow.camera.right = 3.6;
-  key.shadow.camera.top = 3.6; key.shadow.camera.bottom = -3.6;
+  key.shadow.camera.left = -3.2; key.shadow.camera.right = 3.2;
+  key.shadow.camera.top = 3.2; key.shadow.camera.bottom = -3.2;
   key.shadow.camera.near = 1; key.shadow.camera.far = 22;
-  key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
+  key.shadow.bias = -0.0003; key.shadow.normalBias = 0.015;
+  key.shadow.radius = 3.5;
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xffd9a8, 0.28);
-  fill.position.set(-5, 3.5, -5);
+  const fill = new THREE.DirectionalLight(0xffe8d6, 0.42);
+  fill.position.set(-5.2, 2.4, 4.5);
   scene.add(fill);
-  const rim = new THREE.DirectionalLight(0x6f9fff, 1.15);
-  rim.position.set(-2.5, 4.5, -6.5);
+  const rim = new THREE.DirectionalLight(0xd6e2f5, 0.78);
+  rim.position.set(-4.2, 4.4, -5.8);
   scene.add(rim);
 
-  const groundTex = (() => {
+  // Dark satin concrete showroom floor (neutral charcoal, subtle micro-grain, fades smoothly into horizon)
+  const { groundMap, groundRough } = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 512;
     const g2 = c.getContext('2d');
-    const rg = g2.createRadialGradient(256, 256, 50, 256, 256, 256);
-    rg.addColorStop(0, '#141924'); rg.addColorStop(0.55, '#10141d'); rg.addColorStop(1, '#05070c');
+    const rg = g2.createRadialGradient(256, 256, 30, 256, 256, 256);
+    rg.addColorStop(0, '#1c1f26'); rg.addColorStop(0.45, '#12151b'); rg.addColorStop(0.82, '#090b10'); rg.addColorStop(1, '#07090d');
     g2.fillStyle = rg; g2.fillRect(0, 0, 512, 512);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+    // Subtle micro-concrete grain
+    const imgd = g2.getImageData(0, 0, 512, 512);
+    const d = imgd.data;
+    let seed = 1337;
+    const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < d.length; i += 4) {
+      const n = (rand() - 0.5) * 7;
+      d[i] = Math.max(0, Math.min(255, d[i] + n));
+      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
+      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n));
+    }
+    g2.putImageData(imgd, 0, 0);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+    const rc = document.createElement('canvas'); rc.width = rc.height = 256;
+    const rg2 = rc.getContext('2d');
+    const rid = rg2.createImageData(256, 256);
+    for (let i = 0; i < rid.data.length; i += 4) {
+      const v = Math.round(150 + (rand() - 0.5) * 44);
+      rid.data[i] = rid.data[i + 1] = rid.data[i + 2] = v; rid.data[i + 3] = 255;
+    }
+    rg2.putImageData(rid, 0, 0);
+    const rt = new THREE.CanvasTexture(rc);
+    rt.wrapS = rt.wrapT = THREE.RepeatWrapping; rt.repeat.set(8, 8);
+    return { groundMap: t, groundRough: rt };
   })();
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(17, 48).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.52, metalness: 0.35, envMapIntensity: 0.26 }));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(22, 64).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({ map: groundMap, roughnessMap: groundRough, roughness: 0.72, metalness: 0.05, envMapIntensity: 0.32 }));
   ground.receiveShadow = true;
   ground.userData.noPick = true;
   scene.add(ground);
+
+  // Cycles-baked raytraced 4-tire & underbody contact shadow (fallback procedural radial until loaded)
   const aoTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 256;
     const g2 = c.getContext('2d');
@@ -102,16 +164,21 @@ function main() {
     g2.fillStyle = rg; g2.fillRect(0, 0, 256, 256);
     return new THREE.CanvasTexture(c);
   })();
-  const aoBlob = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 3.9).rotateX(-Math.PI / 2),
+  const aoBlob = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 6.6).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false }));
-  aoBlob.position.y = 0.005;
+  aoBlob.position.y = 0.002;
   aoBlob.renderOrder = 1;
   scene.add(aoBlob);
+  new THREE.TextureLoader().load('livery/fl5_floor_ao.webp', tx => {
+    tx.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    aoBlob.material.map = tx;
+    aoBlob.material.needsUpdate = true;
+  });
   (() => {
     const sc = document.createElement('canvas'); sc.width = 4; sc.height = 256;
     const sg2 = sc.getContext('2d');
     const grad = sg2.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, '#04060b'); grad.addColorStop(0.55, '#0a101c'); grad.addColorStop(1, '#131c2c');
+    grad.addColorStop(0, '#040508'); grad.addColorStop(0.55, '#07090e'); grad.addColorStop(1, '#0c0f16');
     sg2.fillStyle = grad; sg2.fillRect(0, 0, 4, 256);
     const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace;
     const dome = new THREE.Mesh(new THREE.SphereGeometry(70, 24, 16),
@@ -769,18 +836,23 @@ function main() {
     const o = lerp(1, 0.05, k);
     SHELL_MATS.forEach(m => { m.opacity = o; m.depthWrite = o > 0.5; });
     for (const m of SHELL_MESHES) m.castShadow = o > 0.5;
-    const faded = xrayV > 0.02;
+    const faded = xrayV > 0.005;
     for (const m of GLB_SHELL_MATS) {
-      m.opacity = o;
-      m.depthWrite = o > 0.985;
-      if (!m.userData.env0) m.userData.env0 = m.envMapIntensity !== undefined ? m.envMapIntensity : 1;
+      const wantTrans = faded || !!m.userData.alwaysTrans;
+      if (m.transparent !== wantTrans) { m.transparent = wantTrans; m.needsUpdate = true; }
+      m.opacity = wantTrans ? o : 1.0;
+      m.depthWrite = !wantTrans || o > 0.985;
+      if (m.userData.env0 === undefined) m.userData.env0 = m.envMapIntensity !== undefined ? m.envMapIntensity : 1;
       m.envMapIntensity = faded ? Math.min(m.userData.env0, 0.15) : m.userData.env0;
     }
     for (const m of GLB_FADE_MATS) {
-      const io = xrayV <= 0.05 ? lerp(1, 0.55, xrayV / 0.05) : lerp(0.55, 0.02, (xrayV - 0.05) / 0.95);
+      const baseOp = m.userData.baseOpacity !== undefined ? m.userData.baseOpacity : 1.0;
+      const io = !faded ? baseOp : (xrayV <= 0.05 ? lerp(baseOp, Math.min(baseOp, 0.55), xrayV / 0.05) : lerp(Math.min(baseOp, 0.55), 0.02, (xrayV - 0.05) / 0.95));
+      const wantTrans = faded || !!m.userData.alwaysTrans;
+      if (m.transparent !== wantTrans) { m.transparent = wantTrans; m.needsUpdate = true; }
       m.opacity = io;
-      m.depthWrite = io > 0.985;
-      if (!m.userData.env0) m.userData.env0 = m.envMapIntensity !== undefined ? m.envMapIntensity : 1;
+      m.depthWrite = !wantTrans;
+      if (m.userData.env0 === undefined) m.userData.env0 = m.envMapIntensity !== undefined ? m.envMapIntensity : 1;
       m.envMapIntensity = faded ? Math.min(m.userData.env0, 0.12) : m.userData.env0;
     }
     MAT.biw.opacity = Math.max(0, (xrayV - 0.3) / 0.7) * 0.92;
@@ -817,15 +889,15 @@ function main() {
     controls.update();
   }
   const VIEWS = {
-    exterior() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([4.15, 2.15, 4.75], [0, 0.58, 0.05]); },
-    left() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([5.2, 0.92, 0.0], [0, 0.66, 0.0]); },
-    right() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([-5.2, 0.92, 0.0], [0, 0.66, 0.0]); },
-    top() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([0.02, 6.6, 0.25], [0, 0.65, -0.05]); },
-    hood() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([0.02, 3.15, 2.20], [0, 0.72, 1.32]); },
-    rear() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([0.0, 1.55, -4.65], [0, 0.60, -1.65]); },
-    engine() { setExplodeUI(0); setXrayUI(prevSavedXray = 0.85); camTo([1.25, 0.95, 2.45], [0, 0.55, 1.05]); },
-    chassis() { setXrayUI(prevSavedXray = 0.25); setExplodeUI(0.55); camTo([2.6, 0.55, 3.3], [0, 0.28, 0]); },
-    cabin() { setExplodeUI(0); setXrayUI(prevSavedXray = 0.8); camTo([2.9, 1.75, -3.3], [0, 0.55, -0.35]); }
+    exterior() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([4.85, 1.72, 5.55], [0, 0.56, 0.08]); },
+    left() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([6.4, 0.86, 0.0], [0, 0.62, 0.0]); },
+    right() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([-6.4, 0.86, 0.0], [0, 0.62, 0.0]); },
+    top() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([0.02, 8.2, 0.20], [0, 0.60, -0.04]); },
+    hood() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([0.02, 3.85, 2.55], [0, 0.68, 1.32]); },
+    rear() { setExplodeUI(0); setXrayUI(prevSavedXray = 0); camTo([0.0, 1.38, -5.65], [0, 0.58, -1.60]); },
+    engine() { setExplodeUI(0); setXrayUI(prevSavedXray = 0.85); camTo([1.55, 1.05, 2.85], [0, 0.55, 1.05]); },
+    chassis() { setXrayUI(prevSavedXray = 0.25); setExplodeUI(0.55); camTo([3.2, 0.65, 4.0], [0, 0.28, 0]); },
+    cabin() { setExplodeUI(0); setXrayUI(prevSavedXray = 0.8); camTo([3.4, 1.85, -3.9], [0, 0.55, -0.35]); }
   };
   function setXrayUI(v) { xrSlider.value = Math.round(v * 100); applyXray(v); }
   function setExplodeUI(v) { exSlider.value = Math.round(v * 100); applyExplode(v); }
@@ -976,7 +1048,7 @@ function main() {
     FL5.stats.offlineReady = true;
     loaderEl.style.display = 'none';
   }
-  const introFrom = V(8.8, 4.3, 9.8), introTo = V(4.15, 2.15, 4.75);
+  const introFrom = V(9.6, 3.8, 11.2), introTo = V(4.85, 1.72, 5.55);
   const tmpV = new THREE.Vector3();
   controls.autoRotate = true;
   controls.autoRotateSpeed = 0.7;
@@ -1024,7 +1096,7 @@ function main() {
     setPins(demoMode);
   }
   btnTour.addEventListener('click', () => touring ? stopTour() : startTour());
-  btnReset.addEventListener('click', () => { if (touring) stopTour(); setXrayUI(0); setExplodeUI(0); camTo([4.15, 2.15, 4.75], [0, 0.58, 0.05]); });
+  btnReset.addEventListener('click', () => { if (touring) stopTour(); setXrayUI(0); setExplodeUI(0); camTo([4.85, 1.72, 5.55], [0, 0.56, 0.08]); });
 
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -1219,8 +1291,78 @@ function main() {
     utaha: { img: 'livery/utaha.png' },
     mai: { img: 'livery/mai.png' }
   };
-  const liveryState = { tex: null, baked: false, edge: new THREE.Color(0x4a090d) };
+  const liveryState = { tex: null, baked: false, edge: new THREE.Color(0x4a090d), aoTex: null };
   const liveryCache = new Map();
+  // Load Cycles-baked 2K raytraced body Ambient Occlusion (door seams, handle cups, vents, wheel wells)
+  new THREE.TextureLoader().load('livery/taihou_fl5_ao.webp', tx => {
+    tx.colorSpace = THREE.NoColorSpace;
+    tx.wrapS = tx.wrapT = THREE.ClampToEdgeWrapping;
+    tx.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    liveryState.aoTex = tx;
+    for (const sh of LIVERY_SHADERS) {
+      if (sh.uniforms && sh.uniforms.uAoTex) {
+        sh.uniforms.uAoTex.value = tx;
+        sh.uniforms.uAoOn.value = 1;
+      }
+    }
+    FL5.stats.bodyAoReady = true;
+  });
+
+  // Procedural 2x2 twill Carbon Fiber weave texture for hood vent (Carbon1_Material)
+  function makeCarbonTex() {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d');
+    g.fillStyle = '#121418'; g.fillRect(0, 0, 64, 64);
+    for (let y = 0; y < 64; y += 8) {
+      for (let x = 0; x < 64; x += 8) {
+        const phase = ((x / 8) + (y / 8)) % 4;
+        g.fillStyle = phase < 2 ? '#23272f' : '#15181e';
+        g.fillRect(x + 1, y + 1, 6, 6);
+        g.fillStyle = phase < 2 ? '#2e333d' : '#101216';
+        g.fillRect(x + 1, y + 1, 6, 2);
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(16, 16);
+    t.anisotropy = 8;
+    return t;
+  }
+
+  // Procedural OEM matte-black "CIVIC TYPE R" plate replacing third-party graffiti plate
+  function makeOemPlateTex() {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+    const g = c.getContext('2d');
+    const bg = g.createLinearGradient(0, 0, 0, 512);
+    bg.addColorStop(0, '#181a1f'); bg.addColorStop(0.5, '#0e1014'); bg.addColorStop(1, '#14161b');
+    g.fillStyle = bg; g.fillRect(0, 0, 1024, 512);
+    // Subtle brushed border
+    g.strokeStyle = 'rgba(255,255,255,0.14)'; g.lineWidth = 8;
+    g.strokeRect(20, 20, 984, 472);
+    // CIVIC
+    g.fillStyle = '#eceff4';
+    g.font = '700 104px system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('C I V I C', 512, 178);
+    // TYPE (silver italic) + R (Honda Type R crimson italic)
+    g.save();
+    g.transform(1, 0, -0.22, 1, 0, 0);
+    g.fillStyle = '#d4dae2';
+    g.font = '800 112px system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif';
+    g.textAlign = 'right';
+    g.fillText('TYPE', 610, 345);
+    g.fillStyle = '#dc1125';
+    g.font = '900 162px system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif';
+    g.textAlign = 'left';
+    g.fillText('R', 628, 348);
+    g.restore();
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.flipY = true;
+    t.anisotropy = 8;
+    return t;
+  }
   function edgeColorFrom(src, w, h) {
     const t = document.createElement('canvas'); t.width = 8; t.height = 8;
     const g = t.getContext('2d');
@@ -1572,61 +1714,223 @@ function main() {
       }
     } catch (e) { errPush('glb orient: ' + e.message); }
 
-    const shellKeys = /paint|coloured|carbon|base_material|grille|light|licenseplate|badge/i;
+    const shellKeys = /paint|coloured|carbon|base_material|grille|light|licenseplate|badge|plastic/i;
     const rimKey = /rim/i, tireKey = /toyo/i, discKey = /brakedisc/i;
     const wheelMeshes = [];
     const matNames = new Set();
+    const matSwapMap = new Map();
+    const carbonTex = makeCarbonTex();
+    const oemPlateTex = makeOemPlateTex();
     let tinted = 0;
-    root.traverse(o => {
-      if (!o.isMesh) return;
-      const mm = Array.isArray(o.material) ? o.material : [o.material];
-      for (const m of mm) matNames.add(m.name || '(noname)');
-    });
-    FL5.stats.glbMats = [...matNames].slice(0, 40);
+
+    // Upgrade GLB materials to AAA Automotive MeshPhysicalMaterial (clearcoat lacquer, crystal glass,
+    // glowing LED headlights/taillights, 2x2 twill carbon vent, piano-black aero trim, OEM Type R plate!)
+    function upgradeMat(m) {
+      if (!m) return m;
+      if (matSwapMap.has(m)) return matSwapMap.get(m);
+      const rawName = (m.name || '').trim();
+      const nm = rawName + ' ';
+      let out = m;
+
+      if (/(Paint_Material|Coloured_Material|Base_Material)$/i.test(rawName)) {
+        out = new THREE.MeshPhysicalMaterial({
+          name: rawName,
+          color: new THREE.Color(PAINTS[currentPaint].hex),
+          map: m.map || null,
+          roughness: 0.24,
+          metalness: 0.06,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.045,
+          ior: 1.5,
+          reflectivity: 0.9,
+          envMapIntensity: 1.15,
+          transparent: false,
+          depthWrite: true
+        });
+        out.userData.env0 = 1.15;
+        if (!PAINT_MATS.includes(out)) PAINT_MATS.push(out);
+        if (!GLB_SHELL_MATS.includes(out)) GLB_SHELL_MATS.push(out);
+        tinted++;
+      } else if (/window/i.test(nm)) {
+        const isInside = /inside/i.test(nm);
+        out = new THREE.MeshPhysicalMaterial({
+          name: rawName,
+          color: new THREE.Color(0x05080f),
+          roughness: 0.025,
+          metalness: 0.04,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.02,
+          ior: 1.52,
+          reflectivity: 0.95,
+          envMapIntensity: isInside ? 0.65 : 1.85,
+          transparent: true,
+          opacity: isInside ? 0.38 : 0.68,
+          depthWrite: false
+        });
+        out.userData.env0 = out.envMapIntensity;
+        out.userData.alwaysTrans = true;
+        out.userData.baseOpacity = out.opacity;
+        if (!GLB_FADE_MATS.includes(out)) GLB_FADE_MATS.push(out);
+      } else if (/interior|seatbelt/i.test(nm)) {
+        if (m.map) m.map.anisotropy = 4;
+        m.roughness = 0.78;
+        m.metalness = 0.02;
+        m.envMapIntensity = 0.42;
+        m.transparent = false;
+        m.depthWrite = true;
+        m.userData.env0 = 0.42;
+        m.userData.baseOpacity = 1.0;
+        if (!GLB_FADE_MATS.includes(m)) GLB_FADE_MATS.push(m);
+      } else if (/carbon/i.test(nm)) {
+        out = new THREE.MeshPhysicalMaterial({
+          name: rawName,
+          color: 0xffffff,
+          map: carbonTex,
+          bumpMap: carbonTex,
+          bumpScale: 0.003,
+          roughness: 0.22,
+          metalness: 0.14,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.05,
+          envMapIntensity: 1.35,
+          transparent: false,
+          depthWrite: true
+        });
+        out.userData.env0 = 1.35;
+        if (!GLB_SHELL_MATS.includes(out)) GLB_SHELL_MATS.push(out);
+      } else if (/^plastic$/i.test(rawName)) {
+        out = new THREE.MeshPhysicalMaterial({
+          name: rawName,
+          color: new THREE.Color(0x101217),
+          roughness: 0.28,
+          metalness: 0.06,
+          clearcoat: 0.65,
+          clearcoatRoughness: 0.14,
+          envMapIntensity: 0.95,
+          transparent: false,
+          depthWrite: true
+        });
+        out.userData.env0 = 0.95;
+        if (!GLB_SHELL_MATS.includes(out)) GLB_SHELL_MATS.push(out);
+      } else if (/lighta_material/i.test(rawName)) {
+        if (m.map) m.map.anisotropy = 8;
+        out = new THREE.MeshPhysicalMaterial({
+          name: rawName,
+          color: 0xffffff,
+          map: m.map || null,
+          roughness: 0.05,
+          metalness: 0.16,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.02,
+          envMapIntensity: 1.65,
+          transparent: false,
+          depthWrite: true
+        });
+        out.onBeforeCompile = sh => {
+          sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vLightW;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLightW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+          sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vLightW;')
+            .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' +
+              'float lLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));\n' +
+              'if (vLightW.z > 1.2) {\n' +
+              '  float drl = smoothstep(0.62, 0.88, lLum);\n' +
+              '  totalEmissiveRadiance += vec3(1.55, 1.70, 2.05) * drl;\n' +
+              '} else if (vLightW.z < -1.2) {\n' +
+              '  float tailGlow = smoothstep(0.46, 0.82, lLum);\n' +
+              '  totalEmissiveRadiance += vec3(1.95, 0.06, 0.04) * tailGlow;\n' +
+              '}');
+        };
+        out.userData.env0 = 1.65;
+        if (!GLB_SHELL_MATS.includes(out)) GLB_SHELL_MATS.push(out);
+      } else if (/licenseplate/i.test(nm)) {
+        out = new THREE.MeshPhysicalMaterial({
+          name: rawName,
+          color: 0xffffff,
+          map: oemPlateTex,
+          roughness: 0.34,
+          metalness: 0.18,
+          clearcoat: 0.35,
+          clearcoatRoughness: 0.18,
+          envMapIntensity: 0.9,
+          transparent: false,
+          depthWrite: true
+        });
+        out.userData.env0 = 0.9;
+        if (!GLB_SHELL_MATS.includes(out)) GLB_SHELL_MATS.push(out);
+      } else if (/badge/i.test(nm)) {
+        if (m.map) m.map.anisotropy = 8;
+        m.metalness = 0.84;
+        m.roughness = 0.12;
+        m.envMapIntensity = 1.55;
+        m.transparent = false;
+        m.depthWrite = true;
+        m.userData.env0 = 1.55;
+        if (!GLB_SHELL_MATS.includes(m)) GLB_SHELL_MATS.push(m);
+      } else if (/grille/i.test(nm)) {
+        if (m.map) m.map.anisotropy = 8;
+        m.metalness = 0.18;
+        m.roughness = 0.40;
+        m.envMapIntensity = 0.85;
+        m.transparent = false;
+        m.depthWrite = true;
+        m.userData.env0 = 0.85;
+        if (!GLB_SHELL_MATS.includes(m)) GLB_SHELL_MATS.push(m);
+      } else if (rimKey.test(nm)) {
+        if (m.map) m.map.anisotropy = 8;
+        m.metalness = 0.88;
+        m.roughness = 0.22;
+        m.envMapIntensity = 1.45;
+        if (!WHEEL_MATS.includes(m)) WHEEL_MATS.push(m);
+      } else if (tireKey.test(nm)) {
+        if (m.map) m.map.anisotropy = 8;
+        m.color.setHex(0x22252b);
+        m.metalness = 0.0;
+        m.roughness = 0.84;
+        m.envMapIntensity = 0.42;
+      } else if (discKey.test(nm)) {
+        if (m.map) m.map.anisotropy = 8;
+        m.metalness = 0.94;
+        m.roughness = 0.24;
+        m.envMapIntensity = 1.55;
+      } else if (shellKeys.test(nm)) {
+        if (m.map) m.map.anisotropy = 4;
+        m.envMapIntensity = 0.75;
+        m.transparent = false;
+        m.depthWrite = true;
+        m.userData.env0 = 0.75;
+        if (!GLB_SHELL_MATS.includes(m)) GLB_SHELL_MATS.push(m);
+      }
+      matSwapMap.set(m, out);
+      return out;
+    }
+
     root.traverse(o => {
       if (!o.isMesh) return;
       o.castShadow = true;
       o.receiveShadow = true;
-      const mats = Array.isArray(o.material) ? o.material : [o.material];
-      for (const m of mats) {
-        if (m.map) m.map.anisotropy = 4;
-        const nm = (m.name || '') + ' ';
-        if (/interior|seatbelt|window/i.test(nm)) {
-          if (!m.userData.env0) { m.userData.env0 = m.envMapIntensity !== undefined ? m.envMapIntensity : 1; }
-          m.envMapIntensity = Math.min(m.userData.env0, 0.32);
-          if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.32);
-          m.transparent = true;
-          if (!GLB_FADE_MATS.includes(m)) GLB_FADE_MATS.push(m);
-        } else if (shellKeys.test(nm)) {
-          if (!m.userData.env0) { m.userData.env0 = m.envMapIntensity !== undefined ? m.envMapIntensity : 1; }
-          if (/(Paint_Material|Coloured_Material|Base_Material)$/i.test(m.name.trim())) {
-            if (!PAINT_MATS.includes(m)) PAINT_MATS.push(m);
-            m.color.setHex(PAINTS[currentPaint].hex);   // 跟随「车漆」选择（默认竞速红）
-            m.envMapIntensity = Math.min(m.userData.env0, 0.42);
-            tinted++;
-          } else {
-            m.envMapIntensity = Math.min(m.userData.env0, 0.55);
+      if (Array.isArray(o.material)) {
+        o.material = o.material.map(m => {
+          matNames.add((m && m.name) || '(noname)');
+          const u = upgradeMat(m);
+          const nm = (m && m.name) || '';
+          if (rimKey.test(nm) || tireKey.test(nm) || discKey.test(nm)) {
+            if (!wheelMeshes.includes(o)) wheelMeshes.push(o);
           }
-          m.transparent = true;
-          if (!GLB_SHELL_MATS.includes(m)) GLB_SHELL_MATS.push(m);
-        } else if (rimKey.test(nm) || tireKey.test(nm) || discKey.test(nm)) {
+          return u;
+        });
+      } else if (o.material) {
+        const m = o.material;
+        matNames.add(m.name || '(noname)');
+        const nm = m.name || '';
+        if (rimKey.test(nm) || tireKey.test(nm) || discKey.test(nm)) {
           if (!wheelMeshes.includes(o)) wheelMeshes.push(o);
-          // 只有轮毂本体跟随「轮毂」配色；轮胎/刹车盘保持原色
-          if (rimKey.test(nm)) {
-            for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
-              if (m && !WHEEL_MATS.includes(m)) WHEEL_MATS.push(m);
-            }
-          }
         }
+        o.material = upgradeMat(m);
       }
     });
-    root.traverse(o => {
-      if (!o.isMesh) return;
-      const mm = Array.isArray(o.material) ? o.material : [o.material];
-      for (const m of mm) {
-        if (GLB_SHELL_MATS.includes(m) || GLB_FADE_MATS.includes(m)) { o.renderOrder = 8; break; }
-      }
-    });
+    FL5.stats.glbMats = [...matNames].slice(0, 40);
 
     // GLB 材质已收集完 → 应用当前「车漆 / 轮毂」选择（用户在加载前改过也能生效）
     setPaint(currentPaint);
@@ -1637,6 +1941,8 @@ function main() {
         sh.uniforms.uLiveryOn = { value: liveryState.tex ? 1 : 0 };
         sh.uniforms.uBakedMode = { value: liveryState.baked ? 1 : 0 };
         sh.uniforms.uLiveryTex = { value: liveryState.tex };
+        sh.uniforms.uAoOn = { value: liveryState.aoTex ? 1 : 0 };
+        sh.uniforms.uAoTex = { value: liveryState.aoTex };
         sh.uniforms.uEdgeCol = { value: liveryState.edge };
         sh.uniforms.uZRange = { value: new THREE.Vector2(-2.34, 2.36) };
         sh.uniforms.uYRange = { value: new THREE.Vector2(0.28, 1.30) };
@@ -1644,8 +1950,9 @@ function main() {
           .replace('#include <common>', '#include <common>\nattribute vec2 aLivUv;\nvarying vec2 vLivUv;\nvarying vec3 vLivW;\nvarying vec3 vLivN;')
           .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLivUv=aLivUv;\nvLivW=(modelMatrix*vec4(transformed,1.0)).xyz;\nvLivN=normalize(mat3(modelMatrix)*objectNormal);');
         sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying vec2 vLivUv;\nvarying vec3 vLivW;\nvarying vec3 vLivN;\nuniform float uLiveryOn;\nuniform float uBakedMode;\nuniform sampler2D uLiveryTex;\nuniform vec3 uEdgeCol;\nuniform vec2 uZRange;\nuniform vec2 uYRange;')
-          .replace('#include <map_fragment>', '#include <map_fragment>\nif(uLiveryOn>0.5){\nif(uBakedMode>0.5){\ndiffuseColor.rgb=texture2D(uLiveryTex,clamp(vLivUv,vec2(0.001),vec2(0.999))).rgb;\n}else{\nvec3 ln=normalize(vLivN);\nfloat side=step(0.55,abs(ln.x));\nvec2 luv=vec2((vLivW.z-uZRange.x)/(uZRange.y-uZRange.x),(vLivW.y-uYRange.x)/(uYRange.y-uYRange.x));\nvec4 lt=texture2D(uLiveryTex,clamp(luv,vec2(0.002),vec2(0.998)));\ndiffuseColor.rgb=mix(uEdgeCol*(0.35+diffuseColor.r),lt.rgb,side);\n}\n}');
+          .replace('#include <common>', '#include <common>\nvarying vec2 vLivUv;\nvarying vec3 vLivW;\nvarying vec3 vLivN;\nuniform float uLiveryOn;\nuniform float uBakedMode;\nuniform sampler2D uLiveryTex;\nuniform float uAoOn;\nuniform sampler2D uAoTex;\nuniform vec3 uEdgeCol;\nuniform vec2 uZRange;\nuniform vec2 uYRange;')
+          .replace('#include <map_fragment>', '#include <map_fragment>\nfloat bodyAo=uAoOn>0.5?texture2D(uAoTex,clamp(vLivUv,vec2(0.001),vec2(0.999))).r:1.0;\nif(uLiveryOn>0.5){\nif(uBakedMode>0.5){\ndiffuseColor.rgb=texture2D(uLiveryTex,clamp(vLivUv,vec2(0.001),vec2(0.999))).rgb;\n}else{\nvec3 ln=normalize(vLivN);\nfloat side=step(0.55,abs(ln.x));\nvec2 luv=vec2((vLivW.z-uZRange.x)/(uZRange.y-uZRange.x),(vLivW.y-uYRange.x)/(uYRange.y-uYRange.x));\nvec4 lt=texture2D(uLiveryTex,clamp(luv,vec2(0.002),vec2(0.998)));\ndiffuseColor.rgb=mix(uEdgeCol*(0.35+diffuseColor.r),lt.rgb,side);\n}\n}\ndiffuseColor.rgb*=mix(1.0,bodyAo,0.72);')
+          .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=mix(1.0,bodyAo,0.52);');
         LIVERY_SHADERS.push(sh);
       };
     }
@@ -1703,8 +2010,17 @@ function main() {
       root.position.set(-c2.x, -b2.min.y, -c2.z);
       root.updateMatrixWorld(true);
     }
+    // Ground the tires flush on y=0 and align Cycles floor contact shadow directly under the car footprint
     box.setFromObject(root);
+    if (isFinite(box.min.y)) {
+      root.position.y -= box.min.y;
+      root.updateMatrixWorld(true);
+      box.setFromObject(root);
+    }
     size = box.getSize(new THREE.Vector3());
+    const finalCenter = box.getCenter(new THREE.Vector3());
+    aoBlob.position.set(finalCenter.x, 0.002, finalCenter.z);
+    aoBlob.scale.set(size.x / 2.02, 1, size.z / 4.59);
     FL5.stats.glbFinal = [size.x.toFixed(2), size.y.toFixed(2), size.z.toFixed(2)];
 
     shellRootG = new THREE.Group();
@@ -1796,86 +2112,20 @@ function main() {
 
     if (tailTrio && tailZ !== null && isFinite(tailZ)) {
       tailTrio.visible = false;
-      TAIL_ORIGIN.set(0, 0.245, tailZ + 0.10);
+      // Use native sculpted FL5 center triple exhaust inside fl5.glb (no overlapping crude pyramid cylinders!)
+      TAIL_ORIGIN.set(0, 0.22, tailZ + 0.08);
       glbTipsG = new THREE.Group();
       glbTipsG.userData.basePos = glbTipsG.position.clone();
       scene.add(glbTipsG);
       EXP.push({ o: glbTipsG, d: V(0, -0.58, 0) });
-      let bottomY = 0.245;
-      try {
-        const vr = new THREE.Raycaster();
-        for (const tx of [-0.115, 0.115]) {
-          vr.set(V(tx, 1.05, TAIL_ORIGIN.z + 0.55), V(0, -1, 0));
-          vr.far = 2.2;
-          const hh = vr.intersectObjects(root.children, true);
-          if (hh.length) bottomY = Math.max(bottomY, hh[0].point.y - 0.02);
-        }
-      } catch (e) {}
-      FL5.stats.tipsBottomY = +bottomY.toFixed(3);
-      const pyr = [[-0.115, 0], [0.115, 0], [0, 0.082]];
-      for (const [tx, ty] of pyr) {
-        tubeBetween(V(tx * 0.45, bottomY + 0.02, tailZ + 0.30), V(tx, bottomY + 0.012 + ty, tailZ - 0.01), 0.034, undefined, MAT.steel, glbTipsG, null, { cast: false });
-        cyl(0.038, 0.038, 0.105, 16, MAT.gloss, glbTipsG, tx, bottomY + 0.012 + ty, tailZ - 0.022, '三出尾喉(品字形)', { axis: 'Z', open: true });
-        cyl(0.027, 0.027, 0.095, 12, MAT.plastic, glbTipsG, tx, bottomY + 0.012 + ty, tailZ - 0.027, null, { axis: 'Z' });
-        torus(0.037, 0.005, MAT.chrome, glbTipsG, tx, bottomY + 0.012 + ty, tailZ - 0.077, null, { cast: false });
-      }
       glbTipsG.add(particles);
-      TAIL_ORIGIN.set(0, bottomY + 0.05, TAIL_ORIGIN.z);
-      CHAPTERS[6].tgt = [0, bottomY + 0.06, tailZ];
-      CHAPTERS[6].pos = [0.85, bottomY + 0.30, tailZ - 1.15];
-      FL5.stats.tipsPyramid = true;
+      CHAPTERS[6].tgt = [0, 0.24, tailZ];
+      CHAPTERS[6].pos = [0.95, 0.48, tailZ - 1.35];
+      FL5.stats.tipsNative = true;
     }
 
-    {
-      const handleMat = new THREE.MeshStandardMaterial({ color: 0x2a2d31, roughness: 0.3, metalness: 0.9, envMapIntensity: 0.8 });
-      GLB_SHELL_MATS.push(handleMat);
-      const handleInfo = [];
-      const native = [];
-      const hb = new THREE.Box3();
-      root.traverse(o => {
-        if (!o.isMesh) return;
-        hb.setFromObject(o);
-        if (hb.isEmpty()) return;
-        const sz = hb.getSize(new THREE.Vector3());
-        const c = hb.getCenter(new THREE.Vector3());
-        if (sz.x < 0.32 && sz.y > 0.012 && sz.y < 0.08 && sz.z >= 0.08 && sz.z <= 0.30 &&
-            Math.abs(c.x) > 0.88 && Math.abs(c.x) < 1.14 && c.y > 0.55 && c.y < 0.80) {
-          native.push({ o, c });
-        }
-      });
-      if (native.length >= 2) {
-        for (const it of native.slice(0, 4)) {
-          for (const m of Array.isArray(it.o.material) ? it.o.material : [it.o.material]) {
-            m.color.set(0x2a2d31); m.metalness = 0.85; m.roughness = 0.3; m.envMapIntensity = 0.85;
-          }
-          it.o.renderOrder = 8;
-        }
-        handleInfo.push({ kind: 'native', count: Math.min(native.length, 4) });
-      } else {
-        const ray = new THREE.Raycaster();
-        for (const sgn of [1, -1]) {
-          for (const zc of [0.35, -0.25]) {
-            const origin = V(sgn * 1.45, 0.72, zc);
-            ray.set(origin, V(-sgn, 0, 0));
-            ray.far = 2.9;
-            const hits = ray.intersectObjects(root.children, true);
-            if (!hits.length) continue;
-            const h0 = hits[0];
-            const n = h0.face ? h0.face.normal.clone().transformDirection(h0.object.matrixWorld) : V(-sgn, 0, 0);
-            const pos = h0.point.clone().addScaledVector(n, 0.004);
-            const hh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.030, 0.017), handleMat);
-            hh.position.copy(pos);
-            hh.quaternion.setFromUnitVectors(V(0, 0, 1), n.normalize());
-            hh.userData.label = '隐藏式门把手';
-            PARTS.push(hh);
-            hh.renderOrder = 8;
-            shellRootG.add(hh);
-            handleInfo.push({ kind: 'raycast', side: sgn, z: +zc, pos: [+pos.x.toFixed(2), +pos.y.toFixed(2), +pos.z.toFixed(2)] });
-          }
-        }
-      }
-      FL5.stats.handleInfo = handleInfo;
-    }
+    // Native sculpted 3D door handles are already part of fl5.glb — do NOT glue floating BoxGeometry bricks over the doors!
+    FL5.stats.handleInfo = [{ kind: 'native_sculpted' }];
 
     FL5.stats.glbTinted = tinted;
     shellMode = 'glb';
